@@ -19,12 +19,13 @@ import '@ionic/vue/css/display.css'
 import './theme/variables.css'
 import './theme/phone-frame.css'
 
-// Show the app in a phone-sized frame on desktop browsers.
-// Disabled on native builds, or on the web with ?frame=off (e.g. http://localhost:5173/?frame=off)
-const frameOff = new URLSearchParams(window.location.search).get('frame') === 'off'
-if (!Capacitor.isNativePlatform() && !frameOff) {
-  document.documentElement.classList.add('web-phone-frame')
-}
+// Desktop phone preview is a development-only feature.
+const frameMode = new URLSearchParams(window.location.search).get('frame')
+const isNative = Capacitor.isNativePlatform()
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+const showPhoneFrame = import.meta.env.DEV && !isNative && !isStandalone && frameMode !== 'off'
+
+document.documentElement.classList.toggle('web-phone-frame', showPhoneFrame)
 
 const app = createApp(App).use(IonicVue).use(createPinia()).use(VueQueryPlugin).use(router)
 
