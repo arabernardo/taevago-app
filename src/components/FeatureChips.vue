@@ -1,20 +1,21 @@
 <template>
   <div class="chips">
-    <ion-chip
+    <button
+      type="button"
+      class="feature-chip"
       v-for="key in options"
       :key="key"
-      :color="modelValue.includes(key) ? 'primary' : 'medium'"
-      :outline="!modelValue.includes(key)"
+      :class="{ selected: modelValue.includes(key) }"
+      :aria-pressed="modelValue.includes(key)"
       @click="toggle(key)"
     >
-      <span class="emoji">{{ FEATURE_LABEL[key].emoji }}</span>
-      <ion-label>{{ FEATURE_LABEL[key].label }}</ion-label>
-    </ion-chip>
+      <span class="emoji" aria-hidden="true">{{ FEATURE_LABEL[key].emoji }}</span>
+      <span>{{ FEATURE_LABEL[key].label }}</span>
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { IonChip, IonLabel } from '@ionic/vue'
 import { FEATURE_LABEL } from '@/constants/labels'
 import { FEATURE_KEYS, type FeatureKey } from '@/types'
 
@@ -32,6 +33,9 @@ function toggle(key: FeatureKey) {
 </script>
 
 <style scoped>
-.chips { display: flex; flex-wrap: wrap; }
-.emoji { margin-right: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.feature-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--ion-color-medium); border-radius: 24px; background: transparent; color: var(--ion-text-color); font: inherit; font-size: 0.875rem; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.feature-chip.selected { background: var(--ion-color-primary); border-color: var(--ion-color-primary); color: var(--ion-color-primary-contrast); }
+.feature-chip:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 2px; }
+.emoji { flex-shrink: 0; }
 </style>
