@@ -4,7 +4,7 @@
       <ion-toolbar>
         <ion-title>Taevago 🚽</ion-title>
         <ion-buttons slot="end">
-          <ion-button @click="filterOpen = true">
+          <ion-button aria-label="Filters" @click="filterOpen = true">
             <ion-icon slot="icon-only" :icon="optionsOutline" />
             <ion-badge v-if="filters.activeCount" color="danger" class="count">{{ filters.activeCount }}</ion-badge>
           </ion-button>
@@ -58,15 +58,17 @@
           <ion-button fill="outline" @click="filters.reset()">Clear filters</ion-button>
           <ion-button router-link="/tabs/add">Add one</ion-button>
         </div>
-        <div class="spacer" />
       </template>
 
-      <div class="emergency-wrap" slot="fixed">
-        <ion-button class="emergency" color="danger" shape="round" size="large" router-link="/emergency">
+    </ion-content>
+
+    <ion-footer class="ion-no-border emergency-footer">
+      <div class="emergency-wrap">
+        <ion-button class="emergency" color="danger" shape="round" expand="block" router-link="/emergency">
           🚨&nbsp;TAE NA! Find nearest
         </ion-button>
       </div>
-    </ion-content>
+    </ion-footer>
 
     <FilterSheet :open="filterOpen" @close="filterOpen = false" />
   </ion-page>
@@ -74,7 +76,7 @@
 
 <script setup lang="ts">
 import {
-  IonBadge, IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonLabel, IonPage, IonRefresher,
+  IonBadge, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonIcon, IonLabel, IonPage, IonRefresher,
   IonRefresherContent, IonSegment, IonSegmentButton, IonSpinner, IonTitle, IonToolbar,
 } from '@ionic/vue'
 import { optionsOutline } from 'ionicons/icons'
@@ -109,7 +111,7 @@ async function onRefresh(ev: CustomEvent) {
 <style scoped>
 .count { position: absolute; top: 2px; right: 0; font-size: 0.65rem; }
 .hint { text-align: center; font-size: 0.85rem; }
-.spacer { height: 110px; }
-.emergency-wrap { position: absolute; bottom: 16px; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-.emergency { pointer-events: auto; --box-shadow: 0 6px 18px rgba(229, 72, 77, 0.45); font-weight: 800; letter-spacing: 0.02em; }
+.emergency-footer { background: var(--ion-background-color); }
+.emergency-wrap { padding: 8px 16px 12px; }
+.emergency { min-height: 52px; margin: 0 auto; max-width: 430px; font-size: clamp(0.85rem, 4vw, 1rem); --box-shadow: 0 6px 18px rgba(229, 72, 77, 0.45); font-weight: 800; letter-spacing: 0.02em; }
 </style>
