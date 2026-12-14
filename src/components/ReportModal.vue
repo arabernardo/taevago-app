@@ -5,7 +5,7 @@
         <ion-buttons slot="start"><ion-button @click="emit('close')">Cancel</ion-button></ion-buttons>
         <ion-title>Report</ion-title>
         <ion-buttons slot="end">
-          <ion-button strong :disabled="!reason || mutation.isPending.value" @click="mutation.mutate()">Send</ion-button>
+          <ion-button strong :disabled="!canSubmit || mutation.isPending.value" @click="submitReport">Send</ion-button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
@@ -22,7 +22,10 @@
           </ion-radio>
         </ion-item>
       </ion-radio-group>
-      <ion-textarea v-model="note" class="note" label="Details (optional)" label-placement="floating" fill="outline" :maxlength="200" :auto-grow="true" />
+      <ion-textarea v-model="note" class="note" :label="isDetailsRequired ? 'Specific reason (required)' : 'Details (optional)'"
+        :required="isDetailsRequired"
+        :helper-text="isDetailsRequired ? 'Please describe the problem.' : undefined"
+        :counter="true" label-placement="floating" fill="outline" :maxlength="200" :auto-grow="true" />
     </ion-content>
   </ion-modal>
 </template>
@@ -32,7 +35,7 @@ import {
   IonButton, IonButtons, IonContent, IonHeader, IonItem, IonModal, IonRadio, IonRadioGroup, IonTextarea, IonTitle, IonToolbar,
 } from '@ionic/vue'
 import { useMutation } from '@tanstack/vue-query'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { REPORT_REASON_LABEL } from '@/constants/labels'
 import { reportRepo } from '@/repositories'
 import { errorMessage } from '@/services/errors'
@@ -44,6 +47,13 @@ const emit = defineEmits<{ close: [] }>()
 
 const reason = ref<ReportReason | undefined>(props.initialReason)
 const note = ref('')
+const isDetailsRequired = computed(() => reason.value === 'other')
+const canSubmit = computed(() => Boolean(reason.value) && (!isDetailsRequired.value || note.value.trim().length > 0))
+
+function submitReport() {
+  if (!canSubmit.value || mutation.isPending.value) return
+  mutation.mutate()
+}
 watch(() => props.open, (v) => {
   if (v) {
     reason.value = props.initialReason
@@ -52,7 +62,7 @@ watch(() => props.open, (v) => {
 })
 
 const mutation = useMutation({
-  mutationFn: () => reportRepo.create({ targetType: 'place', targetId: props.placeId, reason: reason.value!, note: note.value || undefined }),
+  mutationFn: () => reportRepo.create({ targetType: 'place', targetId: props.placeId, reason: reason.value!, note: note.value.trim() || undefined }),
   onSuccess: () => {
     emit('close')
     showToast('Report sent. Salamat!', 'success')
