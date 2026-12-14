@@ -1,0 +1,43 @@
+import { WALKING_M_PER_MIN } from '@/constants/rules'
+import type { LatLng } from '@/types'
+
+const EARTH_RADIUS_M = 6371008.8
+const toRad = (deg: number) => (deg * Math.PI) / 180
+
+/** Great-circle distance in meters. */
+export function haversineM(a: LatLng, b: LatLng): number {
+  const dLat = toRad(b.lat - a.lat)
+  const dLng = toRad(b.lng - a.lng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h))
+}
+
+/** Shift a point by dx meters east and dy meters north. */
+export function offsetMeters(origin: LatLng, dxM: number, dyM: number): LatLng {
+  return {
+    lat: origin.lat + dyM / 110574,
+    lng: origin.lng + dxM / (111320 * Math.cos(toRad(origin.lat))),
+  }
+}
+
+/** Flat-earth east/north offset in meters from `from` to `to` (fine for a few km). */
+export function deltaMeters(from: LatLng, to: LatLng): { dx: number; dy: number } {
+  return {
+    dx: (to.lng - from.lng) * 111320 * Math.cos(toRad(from.lat)),
+    dy: (to.lat - from.lat) * 110574,
+  }
+}
+
+export function formatDistance(m: number): string {
+  if (m < 1000) return `${Math.round(m / 10) * 10 || 10} m`
+  return `${(m / 1000).toFixed(1)} km`
+}
+
+export function walkingMinutes(m: number): number {
+  return Math.max(1, Math.ceil(m / WALKING_M_PER_MIN))
+}
+
+/** Opens the phone's maps app. Later you can swap this for a Capacitor App Launcher call. */
+export function directionsUrl(dest: LatLng): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lng}&travelmode=walking`
+}

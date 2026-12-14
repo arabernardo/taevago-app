@@ -1,0 +1,33 @@
+import { MAX_CONTRIBUTE_DISTANCE_M, MAX_NEW_PLACES_PER_DAY, REVIEW_COOLDOWN_DAYS } from '@/constants/rules'
+
+export type AppErrorCode =
+  | 'TOO_FAR'
+  | 'RATE_LIMIT'
+  | 'DUPLICATE'
+  | 'ALREADY_REVIEWED'
+  | 'ALREADY_CONFIRMED'
+  | 'OWN_PLACE'
+  | 'NOT_FOUND'
+
+export class AppError extends Error {
+  code: AppErrorCode
+  constructor(code: AppErrorCode, message?: string) {
+    super(message ?? code)
+    this.name = 'AppError'
+    this.code = code
+  }
+}
+
+const MESSAGES: Record<AppErrorCode, string> = {
+  TOO_FAR: `You need to be within ${MAX_CONTRIBUTE_DISTANCE_M} m of the place to do that.`,
+  RATE_LIMIT: `You can add up to ${MAX_NEW_PLACES_PER_DAY} new places per day.`,
+  DUPLICATE: 'A similar place already exists nearby. Please check the suggestions first.',
+  ALREADY_REVIEWED: `You already reviewed this place. You can review it again after ${REVIEW_COOLDOWN_DAYS} days.`,
+  ALREADY_CONFIRMED: 'You already confirmed this place.',
+  OWN_PLACE: 'You cannot confirm a place you added yourself.',
+  NOT_FOUND: 'We could not find that place.',
+}
+
+export function errorMessage(e: unknown): string {
+  return e instanceof AppError ? MESSAGES[e.code] : 'Something went wrong. Please try again.'
+}

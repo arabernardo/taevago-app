@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { NewPlaceInput } from '@/types'
+import { MOCK_ORIGIN } from '@/services/location'
+import { offsetMeters } from '@/services/geo'
+import { defaultFilters } from '@/stores/filters'
+import { mockConfig } from './config'
+import { resetDb } from './db'
+import { MockPlaceRepository } from './MockPlaceRepository'
+import { MockReviewRepository } from './MockReviewRepository'
+
+const places = new MockPlaceRepository()
+const reviews = new MockReviewRepository()
+
+beforeEach(() => {
+  mockConfig.delayMs = 0
+  mockConfig.bypassProximity = false
+  resetDb()
+})
+
+describe('MockPlaceRepository', () => {
+  it('returns nearby places sorted by distance and hides closed ones', async () => {
+    const list = await places.getNearby({ origin: MOCK_ORIGIN, radiusM: 2000, filters: defaultFilters(), sort: 'distance' })
+    expect(list.length).toBeGreaterThan(5)
+    expect(list.some((p) => p.status === 'closed')).toBe(false)
+    for (let i = 1; i < list.length; i++) expect(list[i].distanceM).toBeGreaterThanOrEqual(list[i - 1].distanceM)
+  })
+
+  it('filters by feature and free', async () => {
+    const list = await places.getNearby({
+      origin: MOCK_ORIGIN, radiusM: 2000, sort: 'distance',
+      filters: { ...defaultFilters(), features: ['bidet'], freeOnly: true },
+    })
+    expect(list.length).toBeGreaterThan(0)
+    expect(list.every((p) => p.access === 'free' && (p.features.bidet?.yes ?? 0) > 0)).toBe(true)
+  })
+
+  it('rejects a new place that duplicates a nearby one, and accepts it as pending when confirmed as new', async () => {
+    const input: NewPlaceInput = { name: 'Plaza Mayor Mall CR', type: 'mall', access: 'free', features: [], location: offsetMeters(MOCK_ORIGIN, 62, 41) }
+    await expect(places.create({ ...input }, input.location)).rejects.toMatchObject({ code: 'DUPLICATE' })
+    const created = await places.create({ ...input, notDuplicate: true }, input.location)
+    expect(created.status).toBe('pending')
+  })
+
+  it('enforces the proximity rule when it is not bypassed', async () => {
+    const far = offsetMeters(MOCK_ORIGIN, 1500, 0)
+    await expect(places.confirm('p1', far)).rejects.toMatchObject({ code: 'TOO_FAR' })
+  })
+
+  it('a pending place goes live after 2 confirmations', async () => {
+    mockConfig.bypassProximity = true
+    const before = await places.getById('p9', MOCK_ORIGIN) // already has 1 confirmation
+    expect(before.confirmationsNeeded).toBe(1)
+    const after = await places.confirm('p9', MOCK_ORIGIN)
+    expect(after.status).toBe('live')
+  })
+})
+
+describe('MockReviewRepository', () => {
+  it('updates stats and blocks a second review within the cooldown', async () => {
+    mockConfig.bypassProximity = true
+    const before = await places.getById('p2', MOCK_ORIGIN)
+    await reviews.create({ placeId: 'p2', stars: 5, featureVotes: { bidet: true } }, MOCK_ORIGIN)
+    const after = await places.getById('p2', MOCK_ORIGIN)
+    expect(after.ratingCount).toBe(before.ratingCount + 1)
+    expect(after.features.bidet?.total).toBe((before.features.bidet?.total ?? 0) + 1)
+    await expect(reviews.create({ placeId: 'p2', stars: 1, featureVotes: {} }, MOCK_ORIGIN)).rejects.toMatchObject({ code: 'ALREADY_REVIEWED' })
+  })
+})

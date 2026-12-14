@@ -1,0 +1,9 @@
+/** The user must be this close to a place to add, review or confirm it. The real backend must enforce this too. */
+export const MAX_CONTRIBUTE_DISTANCE_M = 150
+export const DUPLICATE_RADIUS_M = 50
+export const MAX_NEW_PLACES_PER_DAY = 5
+export const CONFIRMATIONS_TO_GO_LIVE = 2
+export const REVIEW_COOLDOWN_DAYS = 30
+export const MIN_RATINGS_TO_SHOW_SCORE = 3
+export const POINTS = { place: 20, review: 10, confirmation: 3 } as const
+export const WALKING_M_PER_MIN = 80

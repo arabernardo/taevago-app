@@ -1,0 +1,23 @@
+:root {
+  --ion-color-primary: #0f9d8a;
+  --ion-color-primary-rgb: 15, 157, 138;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0d8a79;
+  --ion-color-primary-tint: #27a797;
+
+  --ion-color-danger: #e5484d;
+  --ion-color-danger-rgb: 229, 72, 77;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #ca3f44;
+  --ion-color-danger-tint: #e75a5e;
+
+  --ion-background-color: #f6f7f9;
+  --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.muted { color: var(--ion-color-medium); }
+.section-title { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ion-color-medium); margin: 18px 16px 6px; }
+.empty-state { text-align: center; padding: 40px 24px; color: var(--ion-color-medium); }
+.empty-state .big { font-size: 3rem; display: block; margin-bottom: 8px; }

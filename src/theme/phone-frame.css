@@ -1,0 +1,57 @@
+/*
+ * Phone frame for desktop browsers (web only).
+ * On a wide screen the whole app is shown in a centered phone-sized column,
+ * so it looks like mobile without opening DevTools device mode.
+ *
+ * - Only active when main.ts adds `web-phone-frame` to <html>
+ *   (never on native iOS/Android builds, never with ?frame=off).
+ * - Only applies when the window is wider than the phone, so a real phone
+ *   browser still uses the full screen.
+ */
+@media (min-width: 600px) {
+  html.web-phone-frame,
+  html.web-phone-frame body {
+    background: radial-gradient(circle at 30% 20%, #1c3a37 0%, #0c1a19 60%, #070f0e 100%);
+  }
+
+  html.web-phone-frame ion-app {
+    /* phone size: 430px wide, max 932px tall, always centered */
+    --phone-w: 430px;
+    --phone-h: min(932px, calc(100vh - 32px));
+    position: absolute;
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: var(--phone-w);
+    height: var(--phone-h);
+    max-width: 100vw;
+    margin: 0;
+    /* A transform makes ion-app the containing block of position:fixed children,
+       so modals, action sheets and toasts stay INSIDE the phone instead of
+       stretching across the whole browser window. */
+    transform: translate(-50%, -50%);
+    border-radius: 44px;
+    overflow: hidden;
+    contain: layout paint;
+    background: var(--ion-background-color);
+    box-shadow:
+      0 0 0 10px #151515,
+      0 0 0 12px #3a3a3a,
+      0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+
+  /* No notch/safe-area on desktop, and the mouse should not show text-select cursors on buttons */
+  html.web-phone-frame {
+    --ion-safe-area-top: 0px;
+    --ion-safe-area-bottom: 0px;
+  }
+}
+
+/* Short laptop screens: shrink the frame margin so it still fits */
+@media (min-width: 600px) and (max-height: 700px) {
+  html.web-phone-frame ion-app {
+    --phone-h: calc(100vh - 16px);
+    border-radius: 28px;
+    box-shadow: 0 0 0 6px #151515, 0 20px 50px rgba(0, 0, 0, 0.5);
+  }
+}

@@ -1,0 +1,60 @@
+<template>
+  <ion-modal :is-open="open" :initial-breakpoint="0.7" :breakpoints="[0, 0.7, 1]" @didDismiss="emit('close')">
+    <ion-header>
+      <ion-toolbar>
+        <ion-buttons slot="start"><ion-button @click="emit('close')">Cancel</ion-button></ion-buttons>
+        <ion-title>Report</ion-title>
+        <ion-buttons slot="end">
+          <ion-button strong :disabled="!reason || mutation.isPending.value" @click="mutation.mutate()">Send</ion-button>
+        </ion-buttons>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content class="ion-padding">
+      <p class="muted">Reports go to the moderation queue. Thank you for keeping the map honest.</p>
+      <ion-radio-group v-model="reason">
+        <ion-item v-for="r in REPORT_REASONS" :key="r" lines="none">
+          <ion-radio :value="r" label-placement="end">{{ REPORT_REASON_LABEL[r] }}</ion-radio>
+        </ion-item>
+      </ion-radio-group>
+      <ion-textarea v-model="note" class="note" label="Details (optional)" label-placement="floating" fill="outline" :maxlength="200" :auto-grow="true" />
+    </ion-content>
+  </ion-modal>
+</template>
+
+<script setup lang="ts">
+import {
+  IonButton, IonButtons, IonContent, IonHeader, IonItem, IonModal, IonRadio, IonRadioGroup, IonTextarea, IonTitle, IonToolbar,
+} from '@ionic/vue'
+import { useMutation } from '@tanstack/vue-query'
+import { ref, watch } from 'vue'
+import { REPORT_REASON_LABEL } from '@/constants/labels'
+import { reportRepo } from '@/repositories'
+import { errorMessage } from '@/services/errors'
+import { REPORT_REASONS, type ReportReason } from '@/types'
+import { showToast } from '@/utils/toast'
+
+const props = defineProps<{ open: boolean; placeId: string; initialReason?: ReportReason }>()
+const emit = defineEmits<{ close: [] }>()
+
+const reason = ref<ReportReason | undefined>(props.initialReason)
+const note = ref('')
+watch(() => props.open, (v) => {
+  if (v) {
+    reason.value = props.initialReason
+    note.value = ''
+  }
+})
+
+const mutation = useMutation({
+  mutationFn: () => reportRepo.create({ targetType: 'place', targetId: props.placeId, reason: reason.value!, note: note.value || undefined }),
+  onSuccess: () => {
+    emit('close')
+    showToast('Report sent. Salamat!', 'success')
+  },
+  onError: (e) => showToast(errorMessage(e), 'danger'),
+})
+</script>
+
+<style scoped>
+.note { margin-top: 16px; }
+</style>
