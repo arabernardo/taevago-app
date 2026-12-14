@@ -1,5 +1,5 @@
 <template>
-  <ion-modal :is-open="open" :initial-breakpoint="0.7" :breakpoints="[0, 0.7, 1]" @didDismiss="emit('close')">
+  <ion-modal :is-open="open" @didDismiss="emit('close')">
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start"><ion-button @click="emit('close')">Cancel</ion-button></ion-buttons>
@@ -9,11 +9,17 @@
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
+    <ion-content class="ion-padding" :scroll-y="true" :scroll-x="false">
       <p class="muted">Reports go to the moderation queue. Thank you for keeping the map honest.</p>
       <ion-radio-group v-model="reason">
         <ion-item v-for="r in REPORT_REASONS" :key="r" lines="none">
-          <ion-radio :value="r" label-placement="end">{{ REPORT_REASON_LABEL[r] }}</ion-radio>
+          <ion-radio
+            :value="r"
+            label-placement="end"
+            justify="start"
+          >
+            {{ REPORT_REASON_LABEL[r] }}
+          </ion-radio>
         </ion-item>
       </ion-radio-group>
       <ion-textarea v-model="note" class="note" label="Details (optional)" label-placement="floating" fill="outline" :maxlength="200" :auto-grow="true" />

@@ -1,5 +1,5 @@
 <template>
-  <ion-modal :is-open="open" :initial-breakpoint="0.85" :breakpoints="[0, 0.85, 1]" @didDismiss="emit('close')">
+  <ion-modal :is-open="open" :initial-breakpoint="1" :breakpoints="[0, 1]" :handle="false" @didDismiss="emit('close')">
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start"><ion-button @click="resetDraft">Reset</ion-button></ion-buttons>
@@ -7,7 +7,10 @@
         <ion-buttons slot="end"><ion-button strong @click="apply">Apply</ion-button></ion-buttons>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
+    <ion-content
+      class="ion-padding"
+      :scroll-y="true"
+      :scroll-x="false">
       <p class="section-title" style="margin-left: 0">Search radius</p>
       <ion-segment v-model="draftRadius" :scrollable="true">
         <ion-segment-button v-for="r in RADIUS_OPTIONS" :key="r" :value="r"><ion-label>{{ formatDistance(r) }}</ion-label></ion-segment-button>
