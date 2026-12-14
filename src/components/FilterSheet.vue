@@ -9,7 +9,7 @@
     </ion-header>
     <ion-content class="ion-padding">
       <p class="section-title" style="margin-left: 0">Search radius</p>
-      <ion-segment v-model="draftRadius">
+      <ion-segment v-model="draftRadius" :scrollable="true">
         <ion-segment-button v-for="r in RADIUS_OPTIONS" :key="r" :value="r"><ion-label>{{ formatDistance(r) }}</ion-label></ion-segment-button>
       </ion-segment>
 

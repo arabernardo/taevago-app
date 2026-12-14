@@ -56,5 +56,21 @@ const mutation = useMutation({
 </script>
 
 <style scoped>
-.note { margin-top: 16px; }
+.note {
+  margin-top: 16px;
+}
+
+ion-radio {
+  width: 100%;
+  white-space: normal;
+}
+
+ion-radio::part(label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  overflow-wrap: anywhere;
+}
 </style>
