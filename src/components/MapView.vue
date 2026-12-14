@@ -2,15 +2,16 @@
   <div class="map">
     <div class="ring r2" />
     <div class="ring r1" />
-    <div class="me" title="You are here" />
+    <div class="me" role="img" aria-label="You are here" />
     <button
       v-for="p in pins"
       :key="p.id"
       type="button"
       class="pin"
       :class="{ selected: p.id === selectedId, pending: p.status === 'pending' }"
-      :style="{ left: p.x + '%', top: p.y + '%' }"
+      :style="{ left: `clamp(32px, ${p.x}%, calc(100% - 32px))`, top: `clamp(32px, ${p.y}%, calc(100% - 32px))` }"
       :aria-label="p.name"
+      :aria-pressed="p.id === selectedId"
       @click="emit('select', p.id)"
     >
       🚽
@@ -43,7 +44,7 @@ const pins = computed(() =>
 
 <style scoped>
 .map {
-  position: relative; margin: 12px; height: 320px; border-radius: 16px; overflow: hidden;
+  position: relative; margin: 12px; height: clamp(200px, 38vh, 320px); height: clamp(200px, 38dvh, 320px); border-radius: 16px; overflow: hidden;
   background: linear-gradient(135deg, #e6f4f1, #eef2f7);
   background-image: linear-gradient(#d9e4e1 1px, transparent 1px), linear-gradient(90deg, #d9e4e1 1px, transparent 1px);
   background-size: 32px 32px; border: 1px solid #d5dee0;
@@ -52,7 +53,8 @@ const pins = computed(() =>
 .r1 { width: 44%; height: 44%; }
 .r2 { width: 88%; height: 88%; }
 .me { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: #2f80ed; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(47, 128, 237, 0.25); transform: translate(-50%, -50%); }
-.pin { position: absolute; transform: translate(-50%, -50%); font-size: 1.3rem; line-height: 1; background: #fff; border: 2px solid var(--ion-color-primary); border-radius: 50%; width: 34px; height: 34px; padding: 0; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.pin { position: absolute; transform: translate(-50%, -50%); font-size: 1.3rem; line-height: 1; background: #fff; border: 2px solid var(--ion-color-primary); border-radius: 50%; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.pin:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 2px; z-index: 3; }
 .pin.pending { border-style: dashed; border-color: var(--ion-color-warning); }
 .pin.selected { transform: translate(-50%, -50%) scale(1.3); background: var(--ion-color-primary); z-index: 2; }
 .label { position: absolute; left: 10px; bottom: 8px; font-size: 0.7rem; color: #6b7c7a; }
