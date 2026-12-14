@@ -22,15 +22,15 @@
       <ion-list lines="none" class="toggles">
         <ion-item><ion-toggle v-model="draft.openNow">Open now</ion-toggle></ion-item>
         <ion-item><ion-toggle v-model="draft.freeOnly">Free only</ion-toggle></ion-item>
-        <ion-item>
-          <ion-select v-model="draft.minScore" label="Minimum rating" interface="popover">
-            <ion-select-option :value="0">Any</ion-select-option>
-            <ion-select-option :value="3">3.0+</ion-select-option>
-            <ion-select-option :value="3.5">3.5+</ion-select-option>
-            <ion-select-option :value="4">4.0+</ion-select-option>
-          </ion-select>
-        </ion-item>
       </ion-list>
+
+      <p class="section-title" style="margin-left: 0">Minimum rating</p>
+      <ion-segment v-model="draft.minScore" :scrollable="true" aria-label="Minimum rating">
+        <ion-segment-button :value="0"><ion-label>Any</ion-label></ion-segment-button>
+        <ion-segment-button :value="3"><ion-label>3.0+</ion-label></ion-segment-button>
+        <ion-segment-button :value="3.5"><ion-label>3.5+</ion-label></ion-segment-button>
+        <ion-segment-button :value="4"><ion-label>4.0+</ion-label></ion-segment-button>
+      </ion-segment>
 
       <p class="section-title" style="margin-left: 0">Must have</p>
       <FeatureChips v-model="draft.features" />
@@ -41,7 +41,7 @@
 <script setup lang="ts">
 import {
   IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList, IonModal, IonSegment,
-  IonSegmentButton, IonSelect, IonSelectOption, IonTitle, IonToggle, IonToolbar,
+  IonSegmentButton, IonTitle, IonToggle, IonToolbar,
 } from '@ionic/vue'
 import { ref, watch } from 'vue'
 import { formatDistance } from '@/services/geo'
