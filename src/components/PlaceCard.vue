@@ -21,7 +21,9 @@
         <ion-badge :color="place.isOpen ? 'success' : 'medium'">{{ place.isOpen ? 'Open' : 'Closed now' }}</ion-badge>
         <ion-badge color="tertiary">{{ accessText }}</ion-badge>
         <ion-badge v-if="place.status === 'pending'" color="warning">Unverified</ion-badge>
-        <span v-for="f in topFeatures" :key="f" class="emoji" :title="FEATURE_LABEL[f].label">{{ FEATURE_LABEL[f].emoji }}</span>
+        <span v-for="f in topFeatures" :key="f" class="feature-tag">
+          <span aria-hidden="true">{{ FEATURE_LABEL[f].emoji }}</span> {{ FEATURE_LABEL[f].label }}
+        </span>
       </div>
     </ion-card-content>
   </ion-card>
@@ -46,10 +48,17 @@ const accessText = computed(() =>
 <style scoped>
 .place-card { margin: 8px 12px; }
 .top { display: flex; justify-content: space-between; gap: 12px; }
+.main { flex: 1; min-width: 0; }
+.main h3, .main p { overflow-wrap: anywhere; }
 h3 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 700; color: var(--ion-text-color); }
 p { margin: 0; font-size: 0.85rem; }
-.score { white-space: nowrap; font-weight: 700; color: #b7791f; }
+.score { flex-shrink: 0; align-self: flex-start; white-space: nowrap; font-weight: 700; color: #b7791f; }
 .score small { font-weight: 400; color: var(--ion-color-medium); }
 .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
-.emoji { font-size: 1.1rem; }
+.feature-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: var(--ion-color-light); color: var(--ion-text-color); font-size: 0.75rem; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .top { gap: 8px; }
+  h3 { font-size: 0.95rem; }
+  .score { font-size: 0.85rem; }
+}
 </style>
