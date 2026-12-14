@@ -1,0 +1,372 @@
+# Taevago — Mobile Web, PWA & Android Readiness Review
+
+Repository: [arabernardo/taevago-app](https://github.com/arabernardo/taevago-app)  
+Reviewed commit: `f0789864de6a499f8a499525c10deafef59ed1f1`
+
+## Assumptions
+
+- Keep Ionic Vue and TypeScript, with one shared codebase for web, PWA and Android.
+- Preserve existing design and functionality.
+- Target the Philippines initially; use Supabase eventually.
+- Support offline application loading, with internet required for live features.
+- Prioritize direct Android installation before Play Store publishing.
+- Retain mock data for development and explicitly labeled demos.
+
+## 1. Executive summary
+
+The project is already mobile-first. Capacitor is configured, but the Android package and generated Android project are missing. PWA support, real maps, shared data, authentication and moderation are not implemented. The main risks are unreliable location and availability information, not the choice of frontend framework. No rewrite is recommended.
+
+## 2. Project overview
+
+Taevago is a community-powered public restroom finder with nearby search, filters, emergency recommendations, restroom details, reviews, confirmations, reports, new restroom submissions and contribution points.
+
+| Screen | File |
+|---|---|
+| Explore | src/views/ExplorePage.vue |
+| Emergency (TAE NA!) | src/views/EmergencyPage.vue |
+| Details | src/views/PlaceDetailPage.vue |
+| Add CR | src/views/AddPlacePage.vue |
+| Profile | src/views/ProfilePage.vue |
+
+### Technology
+
+| Technology | Declared version | Meaning |
+|---|---|---|
+| Vue | 3.5 | Builds interactive screens. |
+| Ionic Vue | 8.3 | Provides mobile-friendly controls and navigation. |
+| Capacitor | 6.1 | Packages web files into native apps. |
+| Capacitor Geolocation | 6.0 | Retrieves device location. |
+| TypeScript | 5.5 | Adds code checks to JavaScript. |
+| Vite | 5.4 | Runs and builds the website. |
+| Pinia | 2.2 | Shares application state between screens. |
+| TanStack Vue Query | 5.59 | Manages data requests and caching. |
+| Vue Router | 4.4 | Navigates between pages. |
+| VeeValidate / Zod | 4.13 / 3.23 | Validate form inputs and data. |
+| Ionicons | 7.4 | Supplies icons. |
+| Vitest / jsdom | 2.1 / 25 | Run automated tests in a simulated browser. |
+
+### Architecture
+
+Screens and components → `src/composables/queries.ts` → `src/repositories/index.ts` → mock repositories → localStorage. Future Supabase repositories can implement the contracts in `src/repositories/types.ts`.
+
+A repository separates data access from screens. Mock data is artificial test information. LocalStorage saves information on the current device. Supabase provides an online database, accounts and storage.
+
+Business rules live in `src/constants/rules.ts` and `src/services/`. The mock implementation simulates proximity checks, contribution limits, review cooldowns and confirmations.
+
+### Running the project
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev
+# Optional: npm run preview
+```
+
+The development site normally runs at http://localhost:5173. Localhost refers to the device running the software. The build produces `dist/`, which can be hosted as a website or bundled into Android. npm ci installs the exact locked dependency versions.
+
+## 3. Mobile compatibility audit
+
+Already present: Ionic mobile page structure, bottom tabs, touch actions, pull-to-refresh, mobile dialogs, viewport configuration, geolocation, native platform detection, shared theme and persistent settings.
+
+### Visual and usability findings
+
+| Priority | Finding | Recommended fix | Files |
+|---|---|---|---|
+| Medium | Desktop frame activates at 600px and uses a fixed 430px width, including potentially landscape phones, tablets and installed PWAs. | Make it optional for development and disable for touch-oriented devices and standalone apps. | src/main.ts, src/theme/phone-frame.css |
+| Medium | Viewport disables zoom. | Remove maximum-scale and user-scalable restrictions. | index.html |
+| Medium | Placeholder map has fixed 320px height and 34px markers. | Use flexible height, larger touch areas and eventually marker grouping. | src/components/MapView.vue |
+| Medium | Fixed emergency button uses a 110px spacer. | Reserve space based on actual button height and safe areas. | src/views/ExplorePage.vue |
+| Low | Feature descriptions use hover-dependent title attributes. | Add visible or tap-accessible descriptions and accessible labels. | src/components/PlaceCard.vue, src/components/MapView.vue |
+| Test | Keyboard may cover form fields or modal inputs. | Test scrolling and resizing. | src/views/AddPlacePage.vue, src/components/RateModal.vue, src/components/ReportModal.vue |
+| Test | Long names, small controls and crowded filters. | Improve wrapping, touch targets and narrow-screen layout. | src/components/PlaceCard.vue, src/components/StarRating.vue, src/components/FeatureChips.vue, src/components/FilterSheet.vue |
+| Test | Large emergency text and icon-only filter button. | Responsive text and accessible button description. | src/views/EmergencyPage.vue, src/views/ExplorePage.vue |
+
+A viewport is the visible screen area. Responsive design adapts to screen sizes. A touch target is the tappable area of a control. A safe area avoids system bars and camera cutouts. Accessibility makes the application usable by people with different abilities.
+
+### Functional findings
+
+| Priority | Finding | Recommended fix | Files |
+|---|---|---|---|
+| Critical | Fake Makati location enabled by default. | Restrict mock location to development/demo; ignore persisted demo settings in production. | src/stores/settings.ts, src/services/location.ts, src/views/ProfilePage.vue |
+| High | Location can become stale; accuracy and timestamp are not stored. | Refresh before emergency search and contributions, and on app resume; track accuracy and age. | src/services/location.ts, src/stores/location.ts, src/App.vue, src/views/EmergencyPage.vue, src/views/AddPlacePage.vue |
+| High | Generic permission error; some actions assume loc.position exists. | Distinguish denial, disabled GPS, timeout and poor accuracy; provide retry/manual browsing; guard submissions. | src/services/location.ts, src/stores/location.ts, src/views/ExplorePage.vue, src/views/EmergencyPage.vue, src/components/RateModal.vue, src/views/PlaceDetailPage.vue |
+| Critical for public release | Map is a styled grid, not a real map. | Replace internals while preserving props/events; use list-first as an interim option. | src/components/MapView.vue, src/views/ExplorePage.vue |
+| High | Walking time uses straight-line distance and assumed speed. | Label rough estimates, later use walking-route distances; say recommended nearby option rather than closest. | src/services/geo.ts, src/services/emergency.ts, src/components/PlaceCard.vue, src/views/PlaceDetailPage.vue, src/views/EmergencyPage.vue |
+| High | window.open with _system does not guarantee external map launch in Capacitor. | Shared platform-aware navigation with fallback. | src/views/EmergencyPage.vue, src/views/PlaceDetailPage.vue, src/services/geo.ts, new src/services/navigation.ts |
+| Critical for public release | Data is device-local; storage errors are silently ignored. | Use shared Supabase database and surface save failures; keep local preferences separately. | src/repositories/mock/db.ts, src/repositories/mock/config.ts, src/repositories/index.ts, src/composables/usePersistedRef.ts |
+| High | Dev tools expose fake GPS, proximity bypass and reset. | Restrict to development/demo and enforce rules server-side. | src/views/ProfilePage.vue, src/stores/settings.ts, src/repositories/mock/config.ts |
+| High | Missing hours mean 24/7; device timezone used. | Distinguish open, closed and unknown; use Philippine time, day-specific hours and refresh availability. | src/services/time.ts, src/services/placeView.ts, src/services/emergency.ts, src/types/index.ts, src/views/AddPlacePage.vue |
+| Critical for public release | Fixed mock identity and no real moderation. | Add authentication and moderation; allow anonymous browsing and emergency search. | src/repositories/mock/MockOthers.ts, src/repositories/mock/config.ts, src/repositories/index.ts, src/views/ProfilePage.vue, src/components/ReportModal.vue |
+
+GPS determines geographical position. The TypeScript non-null assertion (!) does not guarantee a value exists at runtime. An Android intent asks Android to perform an action such as opening Maps. Authentication verifies identity; moderation reviews inappropriate or incorrect content.
+
+No major desktop-only interface, Windows filesystem dependency or hardcoded backend URL was identified in the reviewed code. The fixed mock coordinates are a concern. Browser storage works in Android WebView (an embedded browser), but is not a shared database. Photo uploads are not implemented.
+
+## 4. Phase A — Mobile browser
+
+### A1. Establish baseline (30–60 minutes)
+- [ ] Run npm ci, typecheck, tests, build and dev.
+- [ ] Create a separate development branch if desired.
+- Files: package.json, package-lock.json, vite.config.ts.
+
+### A2. Fix viewport and frame (30–60 minutes)
+- [ ] Remove zoom restrictions in index.html.
+- [ ] Improve frame detection in src/main.ts and src/theme/phone-frame.css.
+- [ ] Add shared responsive spacing in src/theme/variables.css.
+
+### A3. Improve mobile controls (2–4 hours)
+- [ ] Improve map height and touch targets: src/components/MapView.vue.
+- [ ] Improve text wrapping and icon descriptions: src/components/PlaceCard.vue.
+- [ ] Improve rating and feature controls: src/components/StarRating.vue, src/components/FeatureChips.vue.
+- [ ] Test narrow filters: src/components/FilterSheet.vue.
+- [ ] Fix emergency button spacing and responsive text: src/views/ExplorePage.vue, src/views/EmergencyPage.vue.
+- [ ] Test keyboard and scrolling: src/views/AddPlacePage.vue, src/components/RateModal.vue, src/components/ReportModal.vue.
+
+### A4. Separate demo and production (1–2 hours)
+- [ ] Document environment variables in .env.example; create .env.development and .env.production.
+- [ ] Restrict mock settings in src/stores/settings.ts and src/views/ProfilePage.vue.
+- [ ] Distinguish data sources in src/repositories/index.ts.
+
+An environment variable is a configurable setting that differs between builds. VITE_DATA_SOURCE=supabase currently throws because it is not implemented. Clearly label hosted mock builds as demos.
+
+### A5. Improve GPS (0.5–1 day)
+- [ ] Handle permissions, accuracy and errors: src/services/location.ts.
+- [ ] Track freshness: src/stores/location.ts, src/types/index.ts.
+- [ ] Improve startup and refresh: src/App.vue, src/views/EmergencyPage.vue, src/views/AddPlacePage.vue.
+- [ ] Guard reviews and confirmations: src/components/RateModal.vue, src/views/PlaceDetailPage.vue.
+
+### A6. Emergency reliability (0.5–1 day)
+- [ ] Add src/services/navigation.ts for external directions.
+- [ ] Improve estimates, opening hours and ranking: src/services/geo.ts, src/services/time.ts, src/services/placeView.ts, src/services/emergency.ts.
+- [ ] Update emergency/detail screens and add tests in src/services/services.test.ts.
+- [ ] Show unknown availability explicitly and avoid promising that a restroom is open.
+
+### A7. Phone testing (2–4 hours)
+
+```bash
+npm run dev -- --host 0.0.0.0
+```
+
+Open the displayed network address on a phone on the same Wi-Fi. Use HTTPS hosting for real browser geolocation; HTTPS encrypts website traffic.
+
+- [ ] Test 320, 360, 390 and 430px widths and landscape.
+- [ ] Test Explore/list scrolling and emergency button.
+- [ ] Test filters, ratings, reports and form keyboard.
+- [ ] Test granted/denied permissions, GPS disabled, slow internet and errors.
+- [ ] Test external Maps navigation.
+- Document results in README.md and fix affected screen files.
+
+## 5. Phase B — PWA
+
+A Progressive Web App is a website that can be installed and launched like an application.
+
+### B1. Add PWA package
+- [ ] Install a vite-plugin-pwa version compatible with Vite 5, or upgrade Vite first.
+- Files: package.json, package-lock.json, vite.config.ts.
+- A plugin adds capabilities to existing software.
+
+### B2. Manifest
+- [ ] Configure manifest in vite.config.ts and metadata in index.html.
+
+A manifest tells the browser the app name, icons, colors and launch behavior.
+
+| Setting | Proposed value |
+|---|---|
+| Name / short name | Taevago |
+| Description | Find nearby comfort rooms when you need them. |
+| Theme | #0f9d8a |
+| Background | #f6f7f9 |
+| Display | standalone |
+| Start URL | /tabs/explore |
+| Scope | / |
+| Orientation | any |
+
+Standalone hides the usual browser address bar.
+
+### B3. Icons
+- [ ] Create public/icons/icon-192.png, public/icons/icon-512.png, public/icons/maskable-512.png and public/favicon.ico.
+- [ ] Reference icons in vite.config.ts and index.html.
+
+A maskable icon adapts to different launcher shapes.
+
+### B4. Offline support
+- [ ] Configure service worker generation in vite.config.ts and web-only registration in src/main.ts.
+- [ ] Create src/components/OfflineBanner.vue and src/composables/useNetwork.ts.
+- [ ] Update src/composables/queries.ts; add src/services/storage.ts if persistent data caching is needed.
+- [ ] Show freshness warnings in src/views/EmergencyPage.vue.
+
+A service worker is a background browser program that can cache application files. A cache stores previously downloaded information for reuse.
+
+Initial offline scope: app interface and previously saved restroom data (once implemented). GPS may work; new online searches, uncached maps, live routes and submissions require connectivity. Never present cached availability as guaranteed current.
+
+### B5. Updates
+- [ ] Create src/composables/usePWA.ts and src/components/AppUpdatePrompt.vue.
+- [ ] Update src/App.vue, src/main.ts and vite.config.ts.
+- [ ] Avoid automatic reloads during contributions.
+
+A composable is a reusable Vue function that shares behavior.
+
+### B6. Deploy to Vercel
+- [ ] Use Vite framework, npm ci, npm run build, dist output and VITE_DATA_SOURCE=mock for the labeled demo.
+- [ ] Create vercel.json with SPA routing fallback; verify src/router/index.ts.
+- [ ] Document deployment in README.md and .env.example.
+
+Hosting places the app on an internet-accessible server. SPA routing lets the client handle page navigation; direct links need a hosting fallback to index.html.
+
+### B7. Test installation
+- [ ] HTTPS and manifest load.
+- [ ] Correct icon and Chrome installation option.
+- [ ] Home-screen launch, standalone display and no desktop frame.
+- [ ] Offline launch and freshness warnings.
+- [ ] Update prompt, direct links and refresh.
+
+Estimated basic PWA effort: 1–2 days, excluding advanced caching. No Play Console account required.
+
+## 6. Phase C — Android with Capacitor
+
+### C1. Existing configuration
+
+capacitor.config.ts already contains appId ph.taevago.app, appName Taevago and webDir dist. Keep these values; no need to run cap init again. An app ID uniquely identifies the Android application.
+
+### C2. Version selection
+- [ ] For a local proof of concept, install matching Capacitor 6 Android package:
+```bash
+npm install @capacitor/android@6
+```
+- [ ] Before public release, upgrade to a supported Capacitor version meeting current Android requirements.
+- Files: package.json, package-lock.json, capacitor.config.ts.
+
+A major version is the first number of a version and often indicates compatibility changes.
+
+### C3. Generate Android
+```bash
+npm run build
+npx cap add android
+npx cap sync android
+npx cap open android
+```
+
+- [ ] Generate and open Android project.
+- Generated files: android/, android/app/build.gradle, android/variables.gradle, android/app/src/main/AndroidManifest.xml, android/app/src/main/assets/public/.
+
+Sync copies built web files and updates native dependencies. Android Studio builds and tests Android apps. Gradle compiles and packages Android projects.
+
+### C4. Location permissions
+- [ ] Declare permissions in android/app/src/main/AndroidManifest.xml:
+```xml
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+```
+- [ ] Handle runtime permission behavior in src/services/location.ts and src/stores/location.ts.
+
+Coarse location is approximate; fine location is more precise. Do not request background location for the first release.
+
+### C5. Native behavior
+
+| Task | Files |
+|---|---|
+| Test Android Back and modal dismissal | src/router/index.ts, src/App.vue |
+| Refresh on app resume | new src/composables/useNativeApp.ts |
+| External map navigation | new src/services/navigation.ts |
+| System bars and safe areas | src/theme/variables.css |
+| Keyboard | src/views/AddPlacePage.vue and modal components |
+| Persistent settings | src/composables/usePersistedRef.ts |
+| Network status | new src/composables/useNetwork.ts |
+| Hide PWA install prompt | new src/composables/usePWA.ts |
+| Disable native service worker registration | src/main.ts, vite.config.ts |
+
+Application lifecycle describes opening, closing, backgrounding and resuming an app.
+
+Optional compatible packages: @capacitor/app (lifecycle/back), @capacitor/app-launcher (external apps), @capacitor/browser (external web pages), @capacitor/network (connectivity), @capacitor/preferences (settings), @capacitor/status-bar, @capacitor/splash-screen, @capacitor/camera (later), @capacitor/haptics (vibration feedback).
+
+### C6. Branding
+- [ ] Add launcher icons: android/app/src/main/res/mipmap-*/.
+- [ ] Add startup graphics: android/app/src/main/res/drawable*/.
+- [ ] Verify name and appearance: android/app/src/main/res/values/strings.xml, styles.xml, capacitor.config.ts.
+
+A splash screen is the temporary screen shown during startup.
+
+### C7. Physical Android testing
+- [ ] Install and launch without desktop frame.
+- [ ] Test precise/approximate GPS, denial and disabled GPS.
+- [ ] Verify emergency search uses current location.
+- [ ] Verify Maps opens and Android Back works.
+- [ ] Test dialogs, keyboard and system bars.
+- [ ] Test resume, persistent settings and offline launch.
+- [ ] Build and install release APK.
+
+APK is a directly installable Android package. AAB is an Android bundle intended for Play distribution. Direct APK testing does not require Play Console.
+
+## 7. Phase D — Public release prerequisites
+
+Phases A–C can be completed using a labeled demo. Do not present mock locations as real restroom information.
+
+### D1. Shared Supabase data
+- [ ] Create src/services/supabase.ts.
+- [ ] Implement src/repositories/supabase/SupabasePlaceRepository.ts, SupabaseReviewRepository.ts, SupabaseProfileRepository.ts and SupabaseReportRepository.ts.
+- [ ] Create supabase/migrations/ for places, profiles, reviews, feature_votes, confirmations and reports.
+- [ ] Update src/repositories/index.ts, src/repositories/types.ts, .env.example and package.json.
+- [ ] Consider PostGIS for efficient nearby searches.
+
+A database table organizes related records. A migration records database structure changes. PostGIS adds geographical search capabilities.
+
+### D2. Accounts
+- [ ] Create src/stores/auth.ts, src/services/auth.ts and src/views/LoginPage.vue.
+- [ ] Update src/router/index.ts, src/views/ProfilePage.vue, src/views/AddPlacePage.vue, src/components/RateModal.vue, src/components/ReportModal.vue and src/views/PlaceDetailPage.vue.
+- Allow anonymous Explore, emergency search, details and directions. Require login for contributions, reviews, confirmations, reports and points.
+
+### D3. Server-side rules
+- [ ] Enforce 150m proximity, daily limits, 30-day review cooldown, two distinct confirmations, points and trust levels.
+- [ ] Add database security policies and tests.
+- Files: src/constants/rules.ts, src/repositories/types.ts, src/repositories/supabase/, supabase/migrations/, supabase/functions/ if needed.
+
+Row Level Security (RLS) controls which database records a user can read or modify. GPS can be manipulated; proximity alone does not prove a visit. Never expose a privileged Supabase service-role key in frontend code.
+
+### D4. Real map
+- [ ] Choose Google Maps for familiar integration or MapLibre for customization and provider flexibility; assess costs and terms.
+- [ ] Keep MapView inputs center, places, radiusM, selectedId and select event.
+- [ ] Implement real map and later walking routes.
+- Files: src/components/MapView.vue, new src/services/maps.ts, src/services/geo.ts, src/views/ExplorePage.vue, package.json, .env.example.
+
+MapLibre is an open-source map renderer that requires a map data provider. Routing is a separate service that calculates paths.
+
+### D5. Moderation and privacy
+- [ ] Add real report review and moderation workflow.
+- [ ] If adding photos, allow entrance/signage only; avoid photos of people inside restrooms.
+- [ ] Explain location, account and content collection.
+- Files: src/components/RateModal.vue, src/components/ReportModal.vue, new src/services/uploads.ts, src/views/PrivacyPolicyPage.vue, src/views/TermsPage.vue, src/repositories/supabase/SupabaseReportRepository.ts, supabase/migrations/.
+
+User-generated content is information contributed by users.
+
+## 8. Recommended order and estimates
+
+| Order | Task | Rough effort |
+|---|---|---|
+| 1 | Baseline, mobile layout and viewport | Part of 2–3 days |
+| 2 | Location and emergency reliability | Part of 2–3 days |
+| 3 | Deploy labeled demo and PWA | 1–2 days |
+| 4 | Generate and test Android APK | 1–3 days |
+| 5 | Supabase and authentication | 4–7 days |
+| 6 | Real map and navigation | 2–5 days |
+| 7 | Moderation and release testing | 2–5 days |
+
+Installable prototype: roughly 4–8 working days. Public MVP (minimum viable product, the smallest useful release): roughly 12–25 days. Estimates assume a solo developer and a successful baseline build; exclude verified restroom data collection, ongoing moderation, major dependency migration issues and Play approval.
+
+## 9. Resources
+
+- [Ionic Vue](https://ionicframework.com/docs/vue/overview)
+- [Capacitor 6](https://capacitorjs.com/docs/v6)
+- [Android integration](https://capacitorjs.com/docs/android)
+- [Capacitor Geolocation 6](https://capacitorjs.com/docs/v6/apis/geolocation)
+- [Vite PWA](https://vite-pwa-org.netlify.app/)
+- [Supabase](https://supabase.com/docs)
+- [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)
+- [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/)
+
+## 10. Final assessment and limitations
+
+Keep Ionic Vue and TypeScript. Capacitor is already configured, so a separate Android frontend is unnecessary. A PWA and APK are realistic after setup and build verification. The project is not ready for public use until real location, data, availability, maps or a reliable list alternative, authentication and moderation are addressed.
+
+This is a source-based review, not a runtime test. The build, automated tests, actual screen rendering and physical Android behavior were not verified. New paths, provider choices, settings and estimates are proposals. This Markdown document adapts the original review into static tables and checklists; interactive diagrams and controls are omitted. No application code or dependencies were changed as part of the review.
