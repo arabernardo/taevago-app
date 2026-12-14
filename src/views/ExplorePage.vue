@@ -41,11 +41,13 @@
       </div>
 
       <template v-else-if="places">
-        <template v-if="view === 'map'">
-          <MapView :center="loc.position" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = $event" />
-          <PlaceCard v-if="selected" :place="selected" />
-          <p v-else-if="places.length" class="muted hint">Tap a pin to see details.</p>
-        </template>
+        <div v-if="view === 'map'" class="map-layout" :class="{ 'map-empty': !places.length }">
+          <MapView :center="loc.position" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = selectedId === $event ? null : $event" />
+          <div v-if="selected" class="selected-place">
+            <ion-button fill="clear" size="small" @click="selectedId = null">Clear selection</ion-button>
+            <PlaceCard :place="selected" />
+          </div>
+        </div>
 
         <template v-else>
           <p class="section-title">{{ places.length }} nearby · within {{ formatDistance(filters.radiusM) }}</p>
@@ -110,7 +112,13 @@ async function onRefresh(ev: CustomEvent) {
 
 <style scoped>
 .count { position: absolute; top: 2px; right: 0; font-size: 0.65rem; }
-.hint { text-align: center; font-size: 0.85rem; }
+.map-layout { display: flex; flex-direction: column; min-height: 100%; }
+.map-layout.map-empty { min-height: 0; }
+.selected-place { flex: 0 0 auto; }
+.selected-place > ion-button { display: block; margin: 0 12px 0 auto; width: fit-content; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .map-layout { min-height: 0; }
+}
 .emergency-footer { background: var(--ion-background-color); }
 .emergency-wrap { padding: 8px 16px 12px; }
 .emergency { min-height: 52px; margin: 0 auto; max-width: 430px; font-size: clamp(0.85rem, 4vw, 1rem); --box-shadow: 0 6px 18px rgba(229, 72, 77, 0.45); font-weight: 800; letter-spacing: 0.02em; }
