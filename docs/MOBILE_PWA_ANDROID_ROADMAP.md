@@ -3,6 +3,23 @@
 Repository: [arabernardo/taevago-app](https://github.com/arabernardo/taevago-app)  
 Reviewed commit: `f0789864de6a499f8a499525c10deafef59ed1f1`
 
+## Current progress — 2026-12-14
+
+The original audit below is retained as historical context; the roadmap reflects subsequent decisions and user-reported acceptance results.
+
+| Phase | Status |
+|---|---|
+| A1 — Baseline | Completed |
+| A2 — Mobile layout | Completed (21/21 acceptance tests) |
+| A3 — Mobile controls | Implemented; acceptance testing pending, including A3.1.1 |
+| A4 — Environment settings | Pending |
+| A5 — GPS and real maps | Pending; expanded scope |
+| A6 — Emergency reliability | Pending |
+| A7 — Physical phone browser testing | Pending |
+| B — PWA and Vercel | Pending |
+| C — Capacitor Android | Pending |
+| D — Production data and moderation | Pending |
+
 ## Assumptions
 
 - Keep Ionic Vue and TypeScript, with one shared codebase for web, PWA and Android.
@@ -107,16 +124,20 @@ No major desktop-only interface, Windows filesystem dependency or hardcoded back
 ## 4. Phase A — Mobile browser
 
 ### A1. Establish baseline (30–60 minutes)
+- [x] Baseline accepted.
 - [ ] Run npm ci, typecheck, tests, build and dev.
 - [ ] Create a separate development branch if desired.
 - Files: package.json, package-lock.json, vite.config.ts.
 
 ### A2. Fix viewport and frame (30–60 minutes)
+- [x] Accepted by user: all 21 tests passed, including modal scrolling, report validation, zoom, production preview and build.
 - [ ] Remove zoom restrictions in index.html.
 - [ ] Improve frame detection in src/main.ts and src/theme/phone-frame.css.
 - [ ] Add shared responsive spacing in src/theme/variables.css.
 
 ### A3. Improve mobile controls (2–4 hours)
+- [x] A3.1–A3.5 implemented; runtime acceptance pending.
+- [x] A3.1.1 adaptive full-height map and deselection controls implemented; portrait/landscape verification pending.
 - [ ] Improve map height and touch targets: src/components/MapView.vue.
 - [ ] Improve text wrapping and icon descriptions: src/components/PlaceCard.vue.
 - [ ] Improve rating and feature controls: src/components/StarRating.vue, src/components/FeatureChips.vue.
@@ -131,11 +152,54 @@ No major desktop-only interface, Windows filesystem dependency or hardcoded back
 
 An environment variable is a configurable setting that differs between builds. VITE_DATA_SOURCE=supabase currently throws because it is not implemented. Clearly label hosted mock builds as demos.
 
-### A5. Improve GPS (0.5–1 day)
+### A5.1. Improve GPS (0.5–1 day)
 - [ ] Handle permissions, accuracy and errors: src/services/location.ts.
 - [ ] Track freshness: src/stores/location.ts, src/types/index.ts.
 - [ ] Improve startup and refresh: src/App.vue, src/views/EmergencyPage.vue, src/views/AddPlacePage.vue.
 - [ ] Guard reviews and confirmations: src/components/RateModal.vue, src/views/PlaceDetailPage.vue.
+
+### A5.2. Real map integration — MapLibre GL JS + OpenFreeMap
+
+Decision: use MapLibre GL JS (free open-source renderer) with OpenFreeMap (public street-map service) for the initial release, subject to device and Philippine coverage testing. Target map-display budget: PHP 0/month, not a guarantee of future pricing or uptime. Routing, hosting, database and other services are separate.
+
+| Option | Assessment |
+|---|---|
+| MapLibre + OpenFreeMap | Preferred; no API key or published map-view quota; no guaranteed uptime |
+| Leaflet + OpenStreetMap | Lightweight; public OSM tile servers have usage restrictions |
+| Mapbox | Managed alternative; metered beyond free allowance |
+| Google Maps JavaScript | Familiar interface; metered beyond free allowance |
+| MapLibre + MapTiler | Paid managed fallback; check commercial terms |
+
+Pricing and terms must be rechecked before launch: [OpenFreeMap](https://openfreemap.org/), [Mapbox](https://www.mapbox.com/pricing/), [Google Maps](https://developers.google.com/maps/billing-and-pricing/pricing), [MapTiler](https://www.maptiler.com/cloud/pricing/). Preserve required map attribution.
+
+- [ ] Install maplibre-gl; update package.json and package-lock.json.
+- [ ] Replace placeholder internals in src/components/MapView.vue while preserving center, places, radiusM, selectedId and select event.
+- [ ] Create src/composables/useMap.ts and src/config/map.ts (proposed paths); configure style URL in .env.example.
+- [ ] Preserve A3.1.1 adaptive map height, selected card, emergency footer and list mode; resize map on layout changes and clean up on unmount.
+
+### A5.3. Restroom markers and clustering
+- [ ] Add custom restroom markers, selection and grouping of nearby markers (clustering).
+- Files: src/components/MapView.vue, src/composables/useMap.ts, src/views/ExplorePage.vue.
+
+### A5.4. Search radius and current location
+- [ ] Display accurate radius, current location and recenter control; retain filters.
+- Files: src/components/MapView.vue, src/views/ExplorePage.vue, src/services/geo.ts, src/stores/location.ts.
+
+### A5.5. Map-based Add CR location picker
+- [ ] Allow selecting and confirming coordinates on the map.
+- Files: src/views/AddPlacePage.vue, src/components/MapView.vue.
+
+### A5.6. External walking directions
+- [ ] Open Google Maps directions URL with destination coordinates and travelmode=walking; no paid routing API needed for link-based navigation.
+- [ ] Implement shared platform-aware navigation and verify native behavior in C5.
+- Files: new src/services/navigation.ts, src/views/PlaceDetailPage.vue, src/views/EmergencyPage.vue.
+- In-app walking routes are deferred; straight-line distance is not walking distance.
+
+### A5.7. Map failure and fallback
+- [ ] Handle slow network, map load failure and retry; keep list and emergency search usable independently of map tiles.
+- [ ] Test pan, pinch, markers, radius, selection, rotation, Philippine coverage, attribution and Android WebView performance.
+- [ ] Keep mock restroom data clearly labeled until D1/D4; no claim of real restroom availability.
+- Files: src/components/MapView.vue, src/views/ExplorePage.vue, src/views/EmergencyPage.vue, src/composables/useMap.ts.
 
 ### A6. Emergency reliability (0.5–1 day)
 - [ ] Add src/services/navigation.ts for external directions.
@@ -324,13 +388,13 @@ A database table organizes related records. A migration records database structu
 
 Row Level Security (RLS) controls which database records a user can read or modify. GPS can be manipulated; proximity alone does not prove a visit. Never expose a privileged Supabase service-role key in frontend code.
 
-### D4. Real map
-- [ ] Choose Google Maps for familiar integration or MapLibre for customization and provider flexibility; assess costs and terms.
-- [ ] Keep MapView inputs center, places, radiusM, selectedId and select event.
-- [ ] Implement real map and later walking routes.
-- Files: src/components/MapView.vue, new src/services/maps.ts, src/services/geo.ts, src/views/ExplorePage.vue, package.json, .env.example.
-
-MapLibre is an open-source map renderer that requires a map data provider. Routing is a separate service that calculates paths.
+### D4. Initial real restroom data (real map moved to A5)
+- [ ] Evaluate importing public toilet locations from OpenStreetMap using Overpass API (a geographic data query service).
+- [ ] Import in controlled batches rather than querying public servers on each app opening; comply with ODbL licensing and attribution, track provenance and deduplicate.
+- [ ] Store locations in Supabase after D1; distinguish unverified imports from community-verified locations. Do not assume hours, cleanliness or access.
+- [ ] Support user submissions and moderation.
+- Files: supabase/migrations/, proposed import script under scripts/, src/repositories/supabase/, src/types/index.ts.
+- Consider paid in-app walking routing only if needed after launch.
 
 ### D5. Moderation and privacy
 - [ ] Add real report review and moderation workflow.
@@ -346,13 +410,14 @@ User-generated content is information contributed by users.
 |---|---|---|
 | 1 | Baseline, mobile layout and viewport | Part of 2–3 days |
 | 2 | Location and emergency reliability | Part of 2–3 days |
+| 2a | Real map, markers, location picker and navigation | 2–5 days (rough estimate) |
 | 3 | Deploy labeled demo and PWA | 1–2 days |
 | 4 | Generate and test Android APK | 1–3 days |
 | 5 | Supabase and authentication | 4–7 days |
-| 6 | Real map and navigation | 2–5 days |
+| 6 | Initial restroom data import and verification | Estimate after data audit |
 | 7 | Moderation and release testing | 2–5 days |
 
-Installable prototype: roughly 4–8 working days. Public MVP (minimum viable product, the smallest useful release): roughly 12–25 days. Estimates assume a solo developer and a successful baseline build; exclude verified restroom data collection, ongoing moderation, major dependency migration issues and Play approval.
+Original estimates (before moving real maps earlier): installable prototype roughly 4–8 working days; add approximately 2–5 days for the expanded A5 map work. Public MVP (minimum viable product, the smallest useful release): roughly 12–25 days. Estimates assume a solo developer and a successful baseline build; exclude verified restroom data collection, ongoing moderation, major dependency migration issues and Play approval.
 
 ## 9. Resources
 
