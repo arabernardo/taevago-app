@@ -6,6 +6,7 @@
       type="button"
       class="star"
       :disabled="readonly"
+      :aria-pressed="n === modelValue"
       :aria-label="`${n} star${n > 1 ? 's' : ''}`"
       @click="emit('update:modelValue', n)"
     >
@@ -23,7 +24,8 @@ const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 </script>
 
 <style scoped>
-.stars { display: inline-flex; gap: 2px; }
-.star { background: none; border: 0; padding: 2px; color: #f5a623; line-height: 0; }
-.readonly .star { pointer-events: none; padding: 0; }
+.stars { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; max-width: 100%; }
+.star { background: none; border: 0; padding: 2px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; color: #f5a623; line-height: 0; }
+.star:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 1px; border-radius: 4px; }
+.readonly .star { pointer-events: none; padding: 0; min-width: 0; min-height: 0; }
 </style>
