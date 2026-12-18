@@ -1,15 +1,26 @@
 import { defineStore } from 'pinia'
-import { watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
+import { appEnvironment } from '@/config/environment'
 import { mockConfig } from '@/repositories/mock/config'
 
+function useDevFlag(key: string) {
+  // Do not even read old development preferences in a demo/release.
+  const stored = appEnvironment.allowDevTools ? usePersistedRef(key, true) : ref(false)
+  return computed({
+    get: () => appEnvironment.allowDevTools && stored.value === true,
+    set: (value: boolean) => {
+      if (appEnvironment.allowDevTools) stored.value = value === true
+    },
+  })
+}
+
 export const useSettingsStore = defineStore('settings', () => {
-  /** Use the fake Makati position instead of real GPS, so mock places are always around you. */
-  const useMockLocation = usePersistedRef('taevago.useMockLocation', true)
-  /** Skip the 150 m rule while developing. Turn off to test the real rule. */
-  const bypassProximity = usePersistedRef('taevago.bypassProximity', true)
+  /** Fake Makati location and proximity bypass are development-only. */
+  const useMockLocation = useDevFlag('taevago.useMockLocation')
+  const bypassProximity = useDevFlag('taevago.bypassProximity')
   watchEffect(() => {
     mockConfig.bypassProximity = bypassProximity.value
-  })
+  }, { flush: 'sync' })
   return { useMockLocation, bypassProximity }
 })

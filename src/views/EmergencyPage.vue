@@ -5,6 +5,7 @@
         <ion-buttons slot="start"><ion-back-button default-href="/tabs/explore" /></ion-buttons>
         <ion-title>TAE NA! 🚨</ion-title>
       </ion-toolbar>
+      <DemoNotice />
     </ion-header>
 
     <ion-content class="ion-padding">
@@ -53,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import DemoNotice from '@/components/DemoNotice.vue'
 import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar } from '@ionic/vue'
 import { navigateOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'

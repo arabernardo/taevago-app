@@ -10,7 +10,7 @@ import { onMounted } from 'vue'
 import { useLocationStore } from '@/stores/location'
 import { useSettingsStore } from '@/stores/settings'
 
-useSettingsStore() // applies persisted dev settings to the mock layer
+useSettingsStore() // applies only allowed developer settings to the mock layer
 const location = useLocationStore()
 onMounted(() => location.ensure())
 </script>

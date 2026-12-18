@@ -4,7 +4,7 @@ Ionic Vue + Capacitor + TypeScript. No backend yet: all data comes from an in-me
 
 ## Run
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:5173 (use the browser's mobile view)
 npm run typecheck
 npm test
@@ -25,11 +25,31 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 ## Architecture rules
 - **Pages never import a concrete data source.** They use `src/composables/queries.ts` (TanStack Query) which calls `src/repositories/index.ts`.
 - `src/repositories/types.ts` = the contract. `src/repositories/mock/*` = today's implementation. Add `src/repositories/supabase/*` later and switch it in `repositories/index.ts` (env `VITE_DATA_SOURCE`).
-- `src/components/MapView.vue` is a placeholder. A real map (Google Maps or MapLibre) only has to keep its props/events: `center`, `places`, `radiusM`, `selectedId` in, `select` out.
+- `src/components/MapView.vue` is a placeholder. A real map (MapLibre + OpenFreeMap, planned in A5) only has to keep its props/events: `center`, `places`, `radiusM`, `selectedId` in, `select` out.
 - Business rules live in `src/constants/rules.ts` and `src/services/*` (scoring, emergency ranking, geo, time). They are pure functions with tests.
 - The 150 m proximity rule, daily limit, 30-day review cooldown and "pending until 2 confirmations" are already simulated in the mock repositories. The real backend must enforce them server-side.
 
-## Dev tools (Profile tab)
+## Environments (A4)
+
+| Command | Configuration | Developer controls | Data |
+|---|---|---|---|
+| `npm run dev` | `.env.development` (development) | Available | Local mock data |
+| `npm run build && npm run preview` (also the web files bundled by Capacitor) | `.env.production` (demo) | Hidden and disabled | Separate local demo data |
+| Real production (Phase D) | `VITE_APP_MODE=production` | Disabled | Requires a real backend; currently rejected |
+
+The committed environment files contain only public settings. A shared `.env` copied from
+`.env.example` can be kept, but do not set VITE_APP_MODE there. For local overrides use
+`.env.development.local` or `.env.production.local` (ignored by Git); do not put secrets in VITE_ variables.
+
+Demo builds request real foreground GPS, enforce the 150 m proximity rule and display
+a sample-data notice on the main screens. Sample locations are not verified restrooms or
+real navigation targets. Outside the mock data area, empty results are expected.
+Changes made in development stay in the original `taevago.mock.v1` local storage key;
+demo data uses `taevago.demo.v1`. Saved development preferences are ignored in demo builds.
+The app rejects development mode in release builds and rejects unsupported data sources
+at build time rather than silently falling back to mock production data.
+
+## Dev tools (Profile tab, development only)
 - Use mock location (Makati): on by default so mock places are always around you.
 - Skip the 150 m rule: on by default. Turn it off to see the "too far" error.
 - Reset mock data.
@@ -39,8 +59,8 @@ Auth, photo upload and moderation, real map, push, offline cache, i18n (English/
 
 ## Phone frame on desktop
 
-When you open the app in a desktop browser (window wider than 600px), it is shown inside a centered
-430px phone-sized frame automatically, so you do not need DevTools device mode.
+When you run local development on a desktop browser (window wider than 600px, with a mouse), the app is shown inside a centered
+430px phone-sized frame automatically, so you do not need DevTools device mode. Demo/release builds never show the frame.
 
 - Styles: `src/theme/phone-frame.css`, switched on in `src/main.ts`.
 - Turn it off for one visit: add `?frame=off` (for example `http://localhost:5173/?frame=off`).

@@ -1,3 +1,5 @@
+import { appEnvironment } from '@/config/environment'
+import { resetDb } from './mock/db'
 import { MockPlaceRepository } from './mock/MockPlaceRepository'
 import { MockProfileRepository, MockReportRepository } from './mock/MockOthers'
 import { MockReviewRepository } from './mock/MockReviewRepository'
@@ -8,8 +10,15 @@ import type { PlaceRepository, ProfileRepository, ReportRepository, ReviewReposi
  * When the backend exists: add repositories/supabase/*, then branch on VITE_DATA_SOURCE here.
  * Pages, stores and components never import a concrete repository.
  */
-const source = import.meta.env.VITE_DATA_SOURCE ?? 'mock'
-if (source !== 'mock') throw new Error(`Data source "${source}" is not implemented yet. Use VITE_DATA_SOURCE=mock.`)
+// The central configuration validates VITE_DATA_SOURCE before this selector runs.
+export const dataSource = appEnvironment.dataSource
+
+/** Reset is a developer action, not a normal repository capability. */
+export function resetMockData(): boolean {
+  if (!appEnvironment.allowDevTools || dataSource !== 'mock') return false
+  resetDb()
+  return true
+}
 
 export const placeRepo: PlaceRepository = new MockPlaceRepository()
 export const reviewRepo: ReviewRepository = new MockReviewRepository()

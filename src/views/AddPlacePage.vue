@@ -2,6 +2,7 @@
   <ion-page>
     <ion-header>
       <ion-toolbar><ion-title>Add a CR</ion-title></ion-toolbar>
+      <DemoNotice />
     </ion-header>
 
     <ion-content class="ion-padding-bottom">
@@ -73,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import DemoNotice from '@/components/DemoNotice.vue'
 import {
   IonButton, IonCard, IonCardContent, IonCheckbox, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonLabel,
   IonList, IonPage, IonSelect, IonSelectOption, IonSpinner, IonTitle, IonToolbar,

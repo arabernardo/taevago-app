@@ -16,6 +16,7 @@
           <ion-segment-button value="list"><ion-label>List</ion-label></ion-segment-button>
         </ion-segment>
       </ion-toolbar>
+      <DemoNotice />
     </ion-header>
 
     <ion-content>
@@ -77,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import DemoNotice from '@/components/DemoNotice.vue'
 import {
   IonBadge, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonIcon, IonLabel, IonPage, IonRefresher,
   IonRefresherContent, IonSegment, IonSegmentButton, IonSpinner, IonTitle, IonToolbar,

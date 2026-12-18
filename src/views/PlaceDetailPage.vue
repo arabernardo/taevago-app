@@ -5,6 +5,7 @@
         <ion-buttons slot="start"><ion-back-button default-href="/tabs/explore" /></ion-buttons>
         <ion-title>{{ place?.name ?? 'Place' }}</ion-title>
       </ion-toolbar>
+      <DemoNotice />
     </ion-header>
 
     <ion-content>
@@ -95,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import DemoNotice from '@/components/DemoNotice.vue'
 import {
   IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon,
   IonItem, IonLabel, IonList, IonPage, IonSpinner, IonTitle, IonToolbar,

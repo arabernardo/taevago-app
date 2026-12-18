@@ -3,3 +3,5 @@ dist
 .env
 ios
 android
+.env.local
+.env.*.local

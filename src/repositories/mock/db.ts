@@ -1,9 +1,11 @@
+import { appEnvironment } from '@/config/environment'
 import { trustLevelFor } from '@/services/scoring'
 import type { Place, Profile, Report, Review } from '@/types'
 import { ME, clone } from './config'
 import { seedPlaces, seedReviews } from './seed'
 
-const KEY = 'taevago.mock.v1'
+// Keep existing local development data; release/demo writes use a separate key.
+const KEY = appEnvironment.mode === 'development' ? 'taevago.mock.v1' : 'taevago.demo.v1'
 
 interface Db {
   places: Place[]

@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core'
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
+import { appEnvironment } from './config/environment'
 
 import '@ionic/vue/css/core.css'
 import '@ionic/vue/css/normalize.css'
@@ -23,7 +24,7 @@ import './theme/phone-frame.css'
 const frameMode = new URLSearchParams(window.location.search).get('frame')
 const isNative = Capacitor.isNativePlatform()
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches
-const showPhoneFrame = import.meta.env.DEV && !isNative && !isStandalone && frameMode !== 'off'
+const showPhoneFrame = appEnvironment.allowDevTools && !isNative && !isStandalone && frameMode !== 'off'
 
 document.documentElement.classList.toggle('web-phone-frame', showPhoneFrame)
 

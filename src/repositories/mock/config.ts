@@ -1,7 +1,16 @@
-/** Knobs for the mock layer. The Profile page "Dev tools" section changes these. */
+import { appEnvironment } from '@/config/environment'
+
+let bypassProximity = appEnvironment.allowDevTools
+
+/** Mock settings; even direct assignments cannot enable the bypass in a demo. */
 export const mockConfig = {
   delayMs: 350,
-  bypassProximity: true,
+  get bypassProximity() {
+    return appEnvironment.allowDevTools && bypassProximity
+  },
+  set bypassProximity(value: boolean) {
+    bypassProximity = appEnvironment.allowDevTools && value === true
+  },
 }
 export const delay = () => new Promise<void>((r) => setTimeout(r, mockConfig.delayMs))
 export const ME = { id: 'u_me', name: 'You' }

@@ -2,6 +2,7 @@
   <ion-page>
     <ion-header>
       <ion-toolbar><ion-title>Profile</ion-title></ion-toolbar>
+      <DemoNotice />
     </ion-header>
 
     <ion-content>
@@ -31,23 +32,26 @@
         </ion-list>
       </template>
 
-      <p class="section-title">Dev tools (mock data only)</p>
-      <ion-list inset lines="full">
-        <ion-item>
-          <ion-toggle v-model="settings.useMockLocation">Use mock location (Makati)<p class="muted">Off = real GPS</p></ion-toggle>
-        </ion-item>
-        <ion-item>
-          <ion-toggle v-model="settings.bypassProximity">Skip the 150 m rule<p class="muted">Turn off to test the "too far" error</p></ion-toggle>
-        </ion-item>
-        <ion-item button :detail="false" @click="reset">
-          <ion-label color="danger">Reset mock data</ion-label>
-        </ion-item>
-      </ion-list>
+      <template v-if="appEnvironment.allowDevTools">
+        <p class="section-title">Dev tools (mock data only)</p>
+        <ion-list inset lines="full">
+          <ion-item>
+            <ion-toggle v-model="settings.useMockLocation">Use mock location (Makati)<p class="muted">Off = real GPS</p></ion-toggle>
+          </ion-item>
+          <ion-item>
+            <ion-toggle v-model="settings.bypassProximity">Skip the 150 m rule<p class="muted">Turn off to test the "too far" error</p></ion-toggle>
+          </ion-item>
+          <ion-item button :detail="false" @click="reset">
+            <ion-label color="danger">Reset mock data</ion-label>
+          </ion-item>
+        </ion-list>
+      </template>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
+import DemoNotice from '@/components/DemoNotice.vue'
 import {
   IonBadge, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel, IonList, IonNote, IonPage,
   IonProgressBar, IonSpinner, IonTitle, IonToggle, IonToolbar,
@@ -56,7 +60,8 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { useMe } from '@/composables/queries'
 import { TRUST_LABEL } from '@/constants/labels'
-import { resetDb } from '@/repositories/mock/db'
+import { appEnvironment } from '@/config/environment'
+import { resetMockData } from '@/repositories'
 import { TRUST_THRESHOLDS } from '@/services/scoring'
 import { useSettingsStore } from '@/stores/settings'
 import { showToast } from '@/utils/toast'
@@ -78,7 +83,7 @@ const nextLevel = computed(() => {
 })
 
 async function reset() {
-  resetDb()
+  if (!resetMockData()) return
   await qc.invalidateQueries()
   showToast('Mock data reset', 'medium')
 }

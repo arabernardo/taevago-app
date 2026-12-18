@@ -3,7 +3,7 @@
 Repository: [arabernardo/taevago-app](https://github.com/arabernardo/taevago-app)  
 Reviewed commit: `f0789864de6a499f8a499525c10deafef59ed1f1`
 
-## Current progress — 2026-12-14
+## Current progress — 2026-12-18
 
 The original audit below is retained as historical context; the roadmap reflects subsequent decisions and user-reported acceptance results.
 
@@ -11,8 +11,8 @@ The original audit below is retained as historical context; the roadmap reflects
 |---|---|
 | A1 — Baseline | Completed |
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
-| A3 — Mobile controls | Implemented; acceptance testing pending, including A3.1.1 |
-| A4 — Environment settings | Pending |
+| A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
+| A4 — Environment settings | Implemented; automated verification passed; user/browser acceptance pending |
 | A5 — GPS and real maps | Pending; expanded scope |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
@@ -125,32 +125,60 @@ No major desktop-only interface, Windows filesystem dependency or hardcoded back
 
 ### A1. Establish baseline (30–60 minutes)
 - [x] Baseline accepted.
-- [ ] Run npm ci, typecheck, tests, build and dev.
-- [ ] Create a separate development branch if desired.
+- [x] Run npm ci, typecheck, tests, build and dev.
+- [x] Working branch: feat/mobile-readiness.
 - Files: package.json, package-lock.json, vite.config.ts.
 
 ### A2. Fix viewport and frame (30–60 minutes)
 - [x] Accepted by user: all 21 tests passed, including modal scrolling, report validation, zoom, production preview and build.
-- [ ] Remove zoom restrictions in index.html.
-- [ ] Improve frame detection in src/main.ts and src/theme/phone-frame.css.
-- [ ] Add shared responsive spacing in src/theme/variables.css.
+- [x] Remove zoom restrictions in index.html.
+- [x] Improve frame detection in src/main.ts and src/theme/phone-frame.css.
+- Shared responsive spacing: no additional global CSS change required for accepted A2.
 
-### A3. Improve mobile controls (2–4 hours)
-- [x] A3.1–A3.5 implemented; runtime acceptance pending.
-- [x] A3.1.1 adaptive full-height map and deselection controls implemented; portrait/landscape verification pending.
-- [ ] Improve map height and touch targets: src/components/MapView.vue.
-- [ ] Improve text wrapping and icon descriptions: src/components/PlaceCard.vue.
-- [ ] Improve rating and feature controls: src/components/StarRating.vue, src/components/FeatureChips.vue.
-- [ ] Test narrow filters: src/components/FilterSheet.vue.
-- [ ] Fix emergency button spacing and responsive text: src/views/ExplorePage.vue, src/views/EmergencyPage.vue.
-- [ ] Test keyboard and scrolling: src/views/AddPlacePage.vue, src/components/RateModal.vue, src/components/ReportModal.vue.
+### A3. Improve mobile controls (completed)
+- [x] A3.1 — Responsive map height, accessible 44 px map pins: src/components/MapView.vue.
+- [x] A3.1.1 — Adaptive full-height map, selected card and deselection: src/components/MapView.vue, src/views/ExplorePage.vue.
+- [x] A3.2 — Text wrapping and visible restroom feature labels: src/components/PlaceCard.vue.
+- [x] A3.3 — Touch-friendly ratings: src/components/StarRating.vue.
+- [x] A3.4 — Touch-friendly feature controls: src/components/FeatureChips.vue.
+- [x] A3.5 — Persistent emergency footer: src/views/ExplorePage.vue.
+- [x] User confirmed all A3 and A3.1.1 acceptance tests passed.
 
-### A4. Separate demo and production (1–2 hours)
-- [ ] Document environment variables in .env.example; create .env.development and .env.production.
-- [ ] Restrict mock settings in src/stores/settings.ts and src/views/ProfilePage.vue.
-- [ ] Distinguish data sources in src/repositories/index.ts.
+### A4. Separate development, demo and production
 
-An environment variable is a configurable setting that differs between builds. VITE_DATA_SOURCE=supabase currently throws because it is not implemented. Clearly label hosted mock builds as demos.
+- [x] A4.1 — Review existing environment, mock data, GPS, persisted settings and developer tools.
+- [x] A4.2 — Commit public-only .env.development and .env.production; document .env.example; ignore local override files.
+- [x] A4.3 — Centralize and validate configuration: src/config/environmentPolicy.ts, src/config/environment.ts, env.d.ts, vite.config.ts.
+- [x] A4.4 — Hide and guard developer tools/reset in demo builds: src/views/ProfilePage.vue, src/repositories/index.ts, src/main.ts.
+- [x] A4.5 — Ignore saved fake GPS/proximity settings outside development; independently guard location and mock bypass: src/stores/settings.ts, src/services/location.ts, src/repositories/mock/config.ts.
+- [x] A4.6 — Keep mock data explicit, isolate demo storage, label main screens and reject unsupported sources: src/repositories/index.ts, src/repositories/mock/db.ts, src/components/DemoNotice.vue, five main view files.
+- [x] A4.7 — Automated verification: npm run typecheck, npm test (25/25, including nine A4 tests), npm run build; three intentionally invalid release builds rejected.
+- [ ] A4.7 — User/browser acceptance (checklist below).
+
+| Feature | Local development | Demo release (web/PWA/Capacitor) |
+|---|---|---|
+| VITE_APP_MODE | development | demo |
+| VITE_DATA_SOURCE | mock | mock |
+| Fake Makati GPS | Optional, default on | Always off |
+| Proximity bypass | Optional, default on | Always off |
+| Reset and developer controls | Available | Hidden and guarded |
+| Desktop phone frame | Available | Disabled |
+| Restroom data | Local mock, taevago.mock.v1 | Labeled local sample data, taevago.demo.v1 |
+| Real production | Not implemented | Blocked until Phase D |
+
+An environment variable is a build setting. Only public settings belong in VITE_ variables. Real production (VITE_APP_MODE=production) and the unimplemented Supabase source fail with a clear configuration error. Demo builds request real foreground GPS but the sample restroom data is not suitable for real navigation. The actual GPS permission and fresh-location improvements remain A5.1.
+
+#### A4 acceptance
+- [ ] Development: phone frame and all three developer tools still available; fake GPS and bypass default on in a fresh profile.
+- [ ] Development: toggling GPS requests real location; disabling bypass enforces the 150 m rule; preferences persist after reload.
+- [ ] Development: reset affects only the development mock database.
+- [ ] Release preview: main screens show sample-data warning; Profile has no developer tools or reset; desktop phone frame does not appear.
+- [ ] Release preview: saved development flags do not enable fake GPS or bypass; real location (or a permission error) is shown.
+- [ ] Release preview: demo and development data remain separate, and mock results are never presented as verified locations.
+- [ ] Regression: map/list layout, emergency footer, tabs, filters, rating, reports, Add CR and portrait/landscape remain usable.
+- [ ] Confirm TypeScript/tests/build locally and push no unrelated changes.
+
+Files and tests are described in README.md. No new dependencies. A5.1 begins once A4 is accepted.
 
 ### A5.1. Improve GPS (0.5–1 day)
 - [ ] Handle permissions, accuracy and errors: src/services/location.ts.
