@@ -1,6 +1,6 @@
 # Taevago (UI-first, mock data)
 
-Ionic Vue + Capacitor + TypeScript. No backend yet: all data comes from an in-memory mock layer (saved to localStorage).
+Ionic Vue + Capacitor + TypeScript. No backend yet: restroom data comes from a local mock layer (saved to localStorage); the street basemap uses MapLibre and OpenFreeMap.
 
 ## Run
 ```bash
@@ -16,11 +16,36 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 ## What is in it
 | Screen | File |
 |---|---|
-| Explore (map placeholder + list, filters, big TAE NA! button) | `src/views/ExplorePage.vue` |
+| Explore (interactive street map + list, filters, big TAE NA! button) | `src/views/ExplorePage.vue` |
 | Place details (feature votes, reviews, still here?, report) | `src/views/PlaceDetailPage.vue` |
 | Emergency mode (nearest open CR, next option, navigate) | `src/views/EmergencyPage.vue` |
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
+
+## Street map (A5.2)
+
+- Use Node.js 22 or newer for the locked MapLibre dependencies, then run `npm ci`.
+- MapLibre GL JS 6.22.0 is pinned; the default OpenFreeMap Liberty style is
+  `https://tiles.openfreemap.org/styles/liberty`. An optional public HTTPS
+  `VITE_MAP_STYLE_URL` in a local environment file overrides the style.
+- The map renderer and its web worker are built locally by Vite and loaded only
+  when Map view mounts. Interactive street tiles require a network connection
+  and supported browser graphics. OpenFreeMap receives normal tile requests for
+  the displayed map area; this is separate from Taevago's local GPS handling.
+- OpenFreeMap's public map service is currently free, with no API key required
+  or uptime guarantee ([provider documentation](https://openfreemap.org/)).
+  Network data, app hosting, database and routing are separate costs.
+- MapLibre keeps the map's built-in attribution enabled. The existing sample
+  restroom pins are **not** sourced from the basemap and must not be treated as
+  real, verified toilets. Basic pins and the reported-location dot use geographic
+  coordinates; clustering (A5.3), radius visualization and recenter controls
+  (A5.4), map picker (A5.5), full failure handling (A5.7) remain planned.
+- Pan/pinch/zoom use the map itself. Refresh location/places from the Map toolbar;
+  pull-to-refresh remains on List to avoid conflicting with map gestures. A
+  loading/error state offers List view without requiring the map renderer.
+- The style, TileJSON attribution and one Makati sample tile were fetched
+  successfully during implementation. Browser/WebGL/mobile rendering and map
+  gesture acceptance are deferred to the consolidated final tests.
 
 ## Branding assets (B3)
 
@@ -43,7 +68,7 @@ C6. Browser/PWA/Android visual checks are deferred to final acceptance.
 ## Architecture rules
 - **Pages never import a concrete data source.** They use `src/composables/queries.ts` (TanStack Query) which calls `src/repositories/index.ts`.
 - `src/repositories/types.ts` = the contract. `src/repositories/mock/*` = today's implementation. Add `src/repositories/supabase/*` later and switch it in `repositories/index.ts` (env `VITE_DATA_SOURCE`).
-- `src/components/MapView.vue` is a placeholder. A real map (MapLibre + OpenFreeMap, planned in A5) only has to keep its props/events: `center`, `places`, `radiusM`, `selectedId` in, `select` out.
+- `src/components/MapView.vue` renders MapLibre + OpenFreeMap while retaining its `center`, `places`, `radiusM`, `selectedId` inputs and `select` event. The map lifecycle is managed in `src/composables/useMap.ts`; `show-list` is an additional fallback event.
 - Business rules live in `src/constants/rules.ts` and `src/services/*` (scoring, emergency ranking, geo, time). They are pure functions with tests.
 - The 150 m proximity rule, daily limit, 30-day review cooldown and "pending until 2 confirmations" are already simulated in the mock repositories. The real backend must enforce them server-side.
 

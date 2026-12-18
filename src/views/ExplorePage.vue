@@ -4,6 +4,9 @@
       <ion-toolbar>
         <ion-title>Taevago 🚽</ion-title>
         <ion-buttons slot="end">
+          <ion-button v-if="view === 'map'" aria-label="Refresh location and places" :disabled="loc.loading" @click="refreshNearby()">
+            <ion-icon slot="icon-only" :icon="refreshOutline" />
+          </ion-button>
           <ion-button aria-label="Filters" @click="filterOpen = true">
             <ion-icon slot="icon-only" :icon="optionsOutline" />
             <ion-badge v-if="filters.activeCount" color="danger" class="count">{{ filters.activeCount }}</ion-badge>
@@ -21,7 +24,7 @@
     </ion-header>
 
     <ion-content>
-      <ion-refresher slot="fixed" @ionRefresh="onRefresh($event)">
+      <ion-refresher slot="fixed" :disabled="view === 'map'" @ionRefresh="onRefresh($event)">
         <ion-refresher-content />
       </ion-refresher>
 
@@ -44,7 +47,7 @@
 
       <template v-else-if="places">
         <div v-if="view === 'map'" class="map-layout" :class="{ 'map-empty': !places.length }">
-          <MapView :center="loc.position" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = selectedId === $event ? null : $event" />
+          <MapView ref="mapView" :center="loc.position" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = selectedId === $event ? null : $event" @show-list="view = 'list'" />
           <div v-if="selected" class="selected-place">
             <ion-button fill="clear" size="small" @click="selectedId = null">Clear selection</ion-button>
             <PlaceCard :place="selected" />
@@ -83,9 +86,9 @@ import DemoNotice from '@/components/DemoNotice.vue'
 import LocationNotice from '@/components/LocationNotice.vue'
 import {
   IonBadge, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonIcon, IonLabel, IonPage, IonRefresher,
-  IonRefresherContent, IonSegment, IonSegmentButton, IonSpinner, IonTitle, IonToolbar,
+  IonRefresherContent, IonSegment, IonSegmentButton, IonSpinner, IonTitle, IonToolbar, onIonViewDidEnter,
 } from '@ionic/vue'
-import { optionsOutline } from 'ionicons/icons'
+import { optionsOutline, refreshOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import MapView from '@/components/MapView.vue'
@@ -100,6 +103,8 @@ const filters = useFiltersStore()
 const { data: places, isLoading, isError, refetch } = useNearbyPlaces()
 
 const view = ref<'map' | 'list'>('map')
+const mapView = ref<InstanceType<typeof MapView> | null>(null)
+onIonViewDidEnter(() => mapView.value?.resize())
 const filterOpen = ref(false)
 const selectedId = ref<string | null>(null)
 const selected = computed(() => places.value?.find((p) => p.id === selectedId.value) ?? null)
@@ -107,10 +112,14 @@ watch(places, (list) => {
   if (selectedId.value && !list?.some((p) => p.id === selectedId.value)) selectedId.value = null
 })
 
+async function refreshNearby() {
+  await loc.refresh()
+  if (loc.position) await refetch()
+}
+
 async function onRefresh(ev: CustomEvent) {
   try {
-    await loc.refresh()
-    if (loc.position) await refetch()
+    await refreshNearby()
   } finally {
     ;(ev.target as HTMLIonRefresherElement).complete()
   }

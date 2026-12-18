@@ -13,7 +13,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1 implemented; automated verification passed; manual acceptance deferred to final release testing |
+| A5 — GPS and real maps | A5.1 and A5.2 implemented; automated verification passed (64/64); manual acceptance deferred |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
@@ -206,7 +206,7 @@ Initial policy (tunable after device tests): a fix expires at 60 seconds. Emerge
 - [ ] Development vs release settings, demo warning, map/list, filters, modal validation, portrait/landscape and emergency footer still work.
 - [ ] Typecheck, 49 automated tests and production build pass locally.
 
-### A5.2. Real map integration — MapLibre GL JS + OpenFreeMap
+### A5.2. Real map integration — MapLibre GL JS + OpenFreeMap (implemented; manual acceptance deferred)
 
 Decision: use MapLibre GL JS (free open-source renderer) with OpenFreeMap (public street-map service) for the initial release, subject to device and Philippine coverage testing. Target map-display budget: PHP 0/month, not a guarantee of future pricing or uptime. Routing, hosting, database and other services are separate.
 
@@ -220,10 +220,14 @@ Decision: use MapLibre GL JS (free open-source renderer) with OpenFreeMap (publi
 
 Pricing and terms must be rechecked before launch: [OpenFreeMap](https://openfreemap.org/), [Mapbox](https://www.mapbox.com/pricing/), [Google Maps](https://developers.google.com/maps/billing-and-pricing/pricing), [MapTiler](https://www.maptiler.com/cloud/pricing/). Preserve required map attribution.
 
-- [ ] Install maplibre-gl; update package.json and package-lock.json.
-- [ ] Replace placeholder internals in src/components/MapView.vue while preserving center, places, radiusM, selectedId and select event.
-- [ ] Create src/composables/useMap.ts and src/config/map.ts (proposed paths); configure style URL in .env.example.
-- [ ] Preserve A3.1.1 adaptive map height, selected card, emergency footer and list mode; resize map on layout changes and clean up on unmount.
+- [x] Install maplibre-gl 6.22.0 (pinned), update package.json and package-lock.json; Node.js 22+ recommended for the locked dependency engines.
+- [x] Replace placeholder internals in src/components/MapView.vue while preserving center, places, radiusM, selectedId and select event. Basic geographic pins, location dot, pan/pinch and zoom controls are present; clustering remains A5.3.
+- [x] Create src/composables/useMap.ts and src/config/map.ts; configure optional HTTPS style URL in .env.example and env.d.ts. Default OpenFreeMap Liberty, local Vite-built worker, lazy renderer import.
+- [x] Preserve A3.1.1 layout, selection card, emergency footer and list mode; use container resize observer and cleanup on unmount, refresh toolbar instead of competing map pull gesture.
+- [x] Initial loading deadline, graphics-error retry/list state and partial-tile notice; full map network and recovery work remains A5.7.
+- [x] Verify typecheck, production build, 64/64 automated tests (49 previous + 7 map config + 8 map lifecycle), production asset delivery, live style JSON, attribution TileJSON and one Makati sample vector tile.
+- [ ] Consolidated manual acceptance: verify rendered streets in Philippine sample area, marker positions and selection/clear, zoom controls, pinch/pan, list switch, map refresh, filters, attribution, empty state, retry, adaptive portrait/landscape layout and existing emergency footer on web and Android.
+- Map tiles require supported browser graphics and internet. The real basemap does not make the sample CRs real or verified. OpenFreeMap receives ordinary tile requests for the displayed map area. No paid API key or offline bulk downloads added.
 
 ### A5.3. Restroom markers and clustering
 - [ ] Add custom restroom markers, selection and grouping of nearby markers (clustering).
