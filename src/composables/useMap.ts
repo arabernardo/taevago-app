@@ -1,7 +1,8 @@
-import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import type { Map as LibreMap, Marker } from 'maplibre-gl'
 import { isMapCoordinate, mapCoordinates, MAP_LOAD_TIMEOUT_MS, radiusBounds, resolveMapStyleUrl } from '@/config/map'
 import type { LatLng, PlaceView } from '@/types'
+import { createRestroomMarkers, type ClusterChoice } from './restroomMarkers'
 
 export interface MapInput {
   center: LatLng
@@ -22,11 +23,6 @@ async function loadMapLibre(): Promise<MapRuntime> {
   return libre
 }
 
-interface PlaceMarker {
-  marker: Marker
-  button: HTMLButtonElement
-}
-
 /** Own one renderer per mounted MapView; no dependency on GPS or repository internals. */
 export function useMap(
   container: Ref<HTMLElement | null>,
@@ -37,10 +33,11 @@ export function useMap(
   const status = ref<'loading' | 'ready' | 'error'>('loading')
   const error = ref<string | null>(null)
   const warning = ref<string | null>(null)
+  const clusterChoice = shallowRef<ClusterChoice | null>(null)
   let map: LibreMap | null = null
   let runtime: MapRuntime | null = null
   let locationMarker: Marker | null = null
-  const markers = new Map<string, PlaceMarker>()
+  let restroomMarkers: ReturnType<typeof createRestroomMarkers> | null = null
   let observer: ResizeObserver | null = null
   let timeout: ReturnType<typeof setTimeout> | undefined
   let generation = 0
@@ -58,8 +55,9 @@ export function useMap(
     observer?.disconnect()
     observer = null
     window.removeEventListener('resize', resize)
-    markers.forEach(({ marker }) => marker.remove())
-    markers.clear()
+    restroomMarkers?.destroy()
+    restroomMarkers = null
+    clusterChoice.value = null
     locationMarker?.remove()
     locationMarker = null
     const previous = map
@@ -94,44 +92,6 @@ export function useMap(
     map.resize()
     // Fit once when the container becomes visible; do not reset a user's pan/zoom on every resize.
     if (fitPending) fitSearchArea()
-  }
-
-  function syncMarkers() {
-    if (!map || !runtime || status.value !== 'ready') return
-    const places = input.places.filter(p => isMapCoordinate(p.location))
-    const ids = new Set(places.map(p => p.id))
-    for (const [id, { marker }] of markers) {
-      if (!ids.has(id)) {
-        marker.remove()
-        markers.delete(id)
-      }
-    }
-
-    for (const place of places) {
-      let entry = markers.get(place.id)
-      if (!entry) {
-        const id = place.id
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = 'taevago-map-pin'
-        button.setAttribute('role', 'button')
-        button.textContent = '🚽'
-        button.addEventListener('click', event => {
-          event.stopPropagation()
-          select(id)
-        })
-        const marker = new runtime.Marker({ element: button, anchor: 'center' })
-          .setLngLat(mapCoordinates(place.location)).addTo(map)
-        entry = { marker, button }
-        markers.set(id, entry)
-      }
-      entry.marker.setLngLat(mapCoordinates(place.location))
-      entry.button.setAttribute('aria-label', place.name)
-      const isSelected = input.selectedId === place.id
-      entry.button.setAttribute('aria-pressed', String(isSelected))
-      entry.button.classList.toggle('selected', isSelected)
-      entry.button.classList.toggle('pending', place.status === 'pending')
-    }
   }
 
   function syncLocation() {
@@ -188,10 +148,18 @@ export function useMap(
       created.on('load', () => {
         if (request !== generation) return
         clearTimer()
-        status.value = 'ready'
-        syncLocation()
-        syncMarkers()
-        resize()
+        try {
+          status.value = 'ready'
+          syncLocation()
+          restroomMarkers = createRestroomMarkers(
+            created, libre.Marker, input, select,
+            choice => { clusterChoice.value = choice },
+            message => { warning.value = message },
+          )
+          resize()
+        } catch {
+          if (request === generation) fail('Could not prepare restroom markers. Retry or use the list view.')
+        }
       })
       // Initial failure is bounded by the deadline. Partial tile failures do not
       // prevent marker/list use; fuller network/recovery behavior remains A5.7.
@@ -229,8 +197,8 @@ export function useMap(
     },
     { flush: 'post' },
   )
-  watch(() => input.places, syncMarkers, { flush: 'post' })
-  watch(() => input.selectedId, syncMarkers, { flush: 'post' })
+  watch(() => input.places, () => restroomMarkers?.updatePlaces(), { flush: 'post' })
+  watch(() => input.selectedId, () => restroomMarkers?.updateSelection(), { flush: 'post' })
 
   onMounted(() => { void start() })
   onBeforeUnmount(() => {
@@ -238,5 +206,9 @@ export function useMap(
     cleanup()
   })
 
-  return { status, error, warning, retry: start, resize }
+  return {
+    status, error, warning, clusterChoice, retry: start, resize,
+    closeCluster: () => restroomMarkers?.clearChoice(),
+    choosePlace: (id: string) => restroomMarkers?.pick(id),
+  }
 }

@@ -3,6 +3,28 @@ import { createApp, h, nextTick, reactive, ref, type App } from 'vue'
 import { useMap, type MapInput, type MapRuntime } from './useMap'
 import { DEFAULT_MAP_STYLE_URL, MAP_LOAD_TIMEOUT_MS } from '@/config/map'
 import type { PlaceView } from '@/types'
+import type { Feature, FeatureCollection, Point } from 'geojson'
+import { RESTROOM_SOURCE_ID, RESTROOM_LAYER_ID } from './restroomMarkers'
+
+function cluster(id = 11, count = 2, revision = 1): Feature<Point> {
+  return { type: 'Feature', geometry: { type: 'Point', coordinates: [121.025, 14.555] },
+    properties: { cluster: true, cluster_id: id, point_count: count, revision } }
+}
+
+class FakeSource {
+  features: Feature[]
+  leaves: Feature[]
+  constructor(data: FeatureCollection<Point>) {
+    this.features = data.features
+    this.leaves = data.features
+  }
+  setData = vi.fn(async (data: FeatureCollection<Point>) => {
+    this.features = data.features
+    this.leaves = data.features
+  })
+  getClusterExpansionZoom = vi.fn(async (_id: number) => 15)
+  getClusterLeaves = vi.fn(async (_id: number, _limit: number, _offset: number) => this.leaves)
+}
 
 const center = { lat: 14.5547, lng: 121.0244 }
 function place(id: string, lat = 14.555, status: PlaceView['status'] = 'live'): PlaceView {
@@ -13,6 +35,19 @@ class FakeMap {
   static instances: FakeMap[] = []
   handlers = new Map<string, () => void>()
   touchZoomRotate = { disableRotation: vi.fn() }
+  source!: FakeSource
+  loaded = true
+  addSource = vi.fn((_id: string, options: { data: FeatureCollection<Point> }) => {
+    this.source = new FakeSource(options.data)
+    return this
+  })
+  addLayer = vi.fn()
+  getSource = vi.fn(() => this.source)
+  isSourceLoaded = vi.fn(() => this.loaded)
+  querySourceFeatures = vi.fn(() => this.source.features)
+  getZoom = vi.fn(() => 13)
+  getMaxZoom = vi.fn(() => 19)
+  easeTo = vi.fn()
   addControl = vi.fn()
   fitBounds = vi.fn()
   resize = vi.fn()
@@ -21,6 +56,7 @@ class FakeMap {
     FakeMap.instances.push(this)
   }
   on(name: string, handler: () => void) { this.handlers.set(name, handler); return this }
+  off(name: string, handler: () => void) { if (this.handlers.get(name) === handler) this.handlers.delete(name); return this }
   fire(name: string) { this.handlers.get(name)?.() }
 }
 
@@ -106,7 +142,14 @@ describe('MapLibre lifecycle and existing selection contract', () => {
     const buttons = root.querySelectorAll<HTMLButtonElement>('button.taevago-map-pin')
     expect(buttons).toHaveLength(2)
     expect(buttons[0].getAttribute('aria-label')).toBe('Sample p1')
+    expect(buttons[0].querySelector('img')?.getAttribute('src')).toBe('/icons/icon-192.png')
+    expect(buttons[1].getAttribute('aria-label')).toBe('Sample p2, unverified')
     expect(buttons[1].classList.contains('pending')).toBe(true)
+    expect(map.addSource).toHaveBeenCalledWith(RESTROOM_SOURCE_ID, expect.objectContaining({
+      type: 'geojson', cluster: true, clusterRadius: 48, clusterMaxZoom: 19,
+      clusterProperties: { revision: ['max', ['get', 'revision']] },
+    }))
+    expect(map.addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: RESTROOM_LAYER_ID, source: RESTROOM_SOURCE_ID }))
     buttons[0].click()
     expect(select).toHaveBeenCalledWith('p1')
   })
@@ -124,10 +167,101 @@ describe('MapLibre lifecycle and existing selection contract', () => {
     input.places = [place('p1', 14.56), place('p3')]
     await nextTick()
     expect(root.querySelectorAll('button.taevago-map-pin')).toHaveLength(2)
-    expect(root.querySelector('[aria-label="Sample p2"]')).toBeNull()
+    expect(root.querySelector('[aria-label="Sample p2, unverified"]')).toBeNull()
+    expect(map.source.setData).toHaveBeenCalledWith(expect.objectContaining({
+      features: expect.arrayContaining([expect.objectContaining({ properties: { placeId: 'p3', revision: 2 } })]),
+    }))
     expect(root.querySelector('[aria-label="Sample p1"]')).toBe(old)
     expect(FakeMap.instances).toHaveLength(1)
     expect(map.fitBounds).not.toHaveBeenCalled()
+  })
+
+  it('shows one numbered button for duplicate cluster tiles and expands on tap without selecting a restroom', async () => {
+    const { api, select } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    map.source.features = [cluster(), cluster()]
+    map.fire('render')
+    const buttons = root.querySelectorAll<HTMLButtonElement>('button.taevago-map-cluster')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].textContent).toBe('2')
+    expect(buttons[0].getAttribute('aria-label')).toBe('2 restrooms. Tap to expand group.')
+    expect(root.querySelectorAll('button.taevago-map-pin')).toHaveLength(0)
+    buttons[0].click()
+    await Promise.resolve()
+    expect(map.source.getClusterExpansionZoom).toHaveBeenCalledWith(11)
+    expect(map.easeTo).toHaveBeenCalledWith({ zoom: 15, center: [121.025, 14.555], duration: 250 })
+    expect(api.clusterChoice.value).toBeNull()
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  it('offers a list of individual restrooms when a group cannot split within maximum zoom', async () => {
+    const { api, select, input } = await mount()
+    const map = FakeMap.instances[0]
+    input.places = [place('p1'), place('p2', 14.555, 'pending')]
+    await nextTick()
+    map.fire('load')
+    map.source.features = [cluster()]
+    map.source.getClusterExpansionZoom.mockResolvedValue(20)
+    map.getZoom.mockReturnValue(19)
+    map.fire('render')
+    root.querySelector<HTMLButtonElement>('.taevago-map-cluster')!.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(map.source.getClusterLeaves).toHaveBeenCalledWith(11, 2, 0)
+    expect(api.clusterChoice.value).toEqual({ count: 2, places: input.places })
+    expect(map.easeTo).not.toHaveBeenCalled()
+    api.choosePlace('p2')
+    expect(select).toHaveBeenCalledWith('p2')
+    expect(api.clusterChoice.value).toBeNull()
+  })
+
+  it('clears old clusters immediately on filtering and rejects stale tiles and pending expansion', async () => {
+    const { input, api } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    map.source.features = [cluster()]
+    map.fire('render')
+    let resolve!: (zoom: number) => void
+    map.source.getClusterExpansionZoom.mockImplementationOnce(() => new Promise(yes => { resolve = yes }))
+    root.querySelector<HTMLButtonElement>('.taevago-map-cluster')!.click()
+    input.places = [place('p1')]
+    map.loaded = false
+    await nextTick()
+    expect(root.querySelector('.taevago-map-cluster')).toBeNull()
+    resolve(15)
+    await Promise.resolve()
+    expect(map.easeTo).not.toHaveBeenCalled()
+    expect(api.clusterChoice.value).toBeNull()
+    map.loaded = true
+    const latest = map.source.features
+    map.source.features = [cluster()]
+    map.fire('render')
+    expect(root.querySelector('.taevago-map-cluster')).toBeNull()
+    map.source.features = latest
+    map.fire('render')
+    expect(root.querySelectorAll('.taevago-map-pin')).toHaveLength(1)
+  })
+
+  it('cancels a cluster chooser on map movement and keeps list fallback on lookup error', async () => {
+    const { api } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    map.source.features = [cluster()]
+    map.source.getClusterExpansionZoom.mockResolvedValue(20)
+    map.fire('render')
+    const button = root.querySelector<HTMLButtonElement>('.taevago-map-cluster')!
+    button.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(api.clusterChoice.value?.count).toBe(2)
+    map.fire('movestart')
+    expect(api.clusterChoice.value).toBeNull()
+    map.source.getClusterExpansionZoom.mockRejectedValueOnce(new Error('lookup error'))
+    button.click()
+    await Promise.resolve()
+    expect(api.warning.value).toMatch(/list view/)
+    expect(api.status.value).toBe('ready')
   })
 
   it('resizes with the container and refits only on changed radius or center', async () => {
@@ -159,6 +293,8 @@ describe('MapLibre lifecycle and existing selection contract', () => {
     app!.unmount()
     app = undefined
     expect(map.remove).toHaveBeenCalledOnce()
+    expect(map.handlers.has('render')).toBe(false)
+    expect(map.handlers.has('movestart')).toBe(false)
     expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledOnce()
     expect(FakeMarker.instances.every(m => m.remove.mock.calls.length === 1)).toBe(true)
     expect(vi.getTimerCount()).toBe(0)

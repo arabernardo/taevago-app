@@ -5,8 +5,24 @@
     <template v-if="status === 'ready'">
       <span v-if="warning" class="map-hint" role="status">{{ warning }}</span>
       <span v-else class="map-hint">
-        {{ formatDistance(radiusM) }} radius<template v-if="!selectedId && places.length"> · Tap a pin</template>
+        {{ formatDistance(radiusM) }} radius<template v-if="!selectedId && places.length"> · Tap a pin or group</template>
       </span>
+      <section v-if="clusterChoice" class="cluster-choice" aria-label="Restrooms in this group">
+        <header>
+          <strong>{{ clusterChoice.count }} restrooms here</strong>
+          <ion-button size="small" fill="clear" aria-label="Close group" @click="closeCluster()">Close</ion-button>
+        </header>
+        <div class="cluster-members">
+          <button v-for="place in clusterChoice.places" :key="place.id" type="button"
+            :aria-pressed="selectedId === place.id" @click="choosePlace(place.id)">
+            <span>{{ place.name }}</span>
+            <small v-if="place.status === 'pending'">Unverified</small>
+          </button>
+        </div>
+        <ion-button v-if="clusterChoice.places.length < clusterChoice.count" size="small" fill="outline" @click="emit('show-list')">
+          See all nearby in list
+        </ion-button>
+      </section>
     </template>
 
     <div v-else class="map-message" role="status">
@@ -35,7 +51,7 @@ import type { LatLng, PlaceView } from '@/types'
 const props = defineProps<{ center: LatLng; places: PlaceView[]; radiusM: number; selectedId?: string | null }>()
 const emit = defineEmits<{ select: [id: string]; 'show-list': [] }>()
 const container = ref<HTMLElement | null>(null)
-const { status, error, warning, retry, resize } = useMap(container, props, id => emit('select', id))
+const { status, error, warning, clusterChoice, closeCluster, choosePlace, retry, resize } = useMap(container, props, id => emit('select', id))
 defineExpose({ resize })
 </script>
 
@@ -69,15 +85,40 @@ defineExpose({ resize })
 .map-message p { margin: 0; }
 .map-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .map-actions ion-button { min-height: 44px; }
-.map-canvas :deep(.taevago-map-pin) {
-  font-size: 1.3rem; line-height: 1; background: #fff;
-  border: 2px solid var(--ion-color-primary); border-radius: 50%;
-  width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
-  box-shadow: 0 2px 6px rgba(0,0,0,.2); cursor: pointer;
+.map-canvas :deep(.taevago-map-pin),
+.map-canvas :deep(.taevago-map-cluster) {
+  width: 46px; height: 46px; display: grid; place-items: center; padding: 0;
+  background: #fff; border: 2px solid var(--ion-color-primary); border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25); cursor: pointer;
+}
+.map-canvas :deep(.taevago-map-pin img) {
+  width: 32px; height: 32px; border-radius: 8px; pointer-events: none;
 }
 .map-canvas :deep(.taevago-map-pin.pending) { border-style: dashed; border-color: #ba7910; }
 .map-canvas :deep(.taevago-map-pin.selected) { z-index: 2; background: #c6f1e8; outline: 3px solid var(--ion-color-primary); }
-.map-canvas :deep(.taevago-map-pin:focus-visible) { outline: 3px solid var(--ion-color-primary); outline-offset: 2px; z-index: 3; }
+.map-canvas :deep(.taevago-map-cluster) {
+  width: 48px; height: 48px; color: #fff; background: #087d6d; border: 3px solid white;
+  outline: 2px solid #087d6d; font-size: 1rem; font-weight: 800; z-index: 1;
+}
+.map-canvas :deep(.taevago-map-pin:focus-visible),
+.map-canvas :deep(.taevago-map-cluster:focus-visible) { outline: 3px solid #085c51; outline-offset: 2px; z-index: 3; }
+.cluster-choice {
+  position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 34px;
+  max-height: calc(100% - 48px); display: flex; flex-direction: column;
+  background: var(--ion-background-color); color: var(--ion-text-color, #182522);
+  border: 1px solid #d5dee0; border-radius: 12px; padding: 8px 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); overflow: auto;
+}
+.cluster-choice header { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.cluster-choice header ion-button { min-height: 44px; margin: 0; }
+.cluster-members { overflow-y: auto; min-height: 44px; }
+.cluster-members button {
+  display: block; width: 100%; min-height: 44px; padding: 8px 4px;
+  background: transparent; color: inherit; text-align: left; font: inherit;
+  border-bottom: 1px solid #d5dee0; overflow-wrap: anywhere;
+}
+.cluster-members button[aria-pressed="true"] { font-weight: 700; color: #087d6d; }
+.cluster-members small { display: block; color: #8a5a00; }
 .map-canvas :deep(.taevago-map-location) {
   width: 16px; height: 16px; border-radius: 50%;
   background: #2f80ed; border: 3px solid white;

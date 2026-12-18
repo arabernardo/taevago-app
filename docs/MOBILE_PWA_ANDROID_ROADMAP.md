@@ -13,7 +13,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1 and A5.2 implemented; automated verification passed (64/64); manual acceptance deferred |
+| A5 — GPS and real maps | A5.1–A5.3 implemented; automated verification passed (72/72); manual acceptance deferred |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
@@ -229,9 +229,17 @@ Pricing and terms must be rechecked before launch: [OpenFreeMap](https://openfre
 - [ ] Consolidated manual acceptance: verify rendered streets in Philippine sample area, marker positions and selection/clear, zoom controls, pinch/pan, list switch, map refresh, filters, attribution, empty state, retry, adaptive portrait/landscape layout and existing emergency footer on web and Android.
 - Map tiles require supported browser graphics and internet. The real basemap does not make the sample CRs real or verified. OpenFreeMap receives ordinary tile requests for the displayed map area. No paid API key or offline bulk downloads added.
 
-### A5.3. Restroom markers and clustering
-- [ ] Add custom restroom markers, selection and grouping of nearby markers (clustering).
-- Files: src/components/MapView.vue, src/composables/useMap.ts, src/views/ExplorePage.vue.
+### A5.3. Restroom markers and clustering (implemented; manual acceptance deferred)
+
+- [x] Reuse approved Option A icon on 46px individual restroom buttons, with selected styling and an amber dashed border/unverified label for pending restrooms.
+- [x] Use MapLibre's local clustered GeoJSON source, 48px grouping radius and 48px numbered group buttons. No new dependency, API key, paid service or restroom-data request to the basemap provider.
+- [x] Tap a group to zoom toward its members. If it cannot split within the maximum map zoom, show a scrollable chooser with up to 100 group members and a link to the List view when more are available.
+- [x] Individual pins and group members use the existing selection event; the existing search results, selected card, location dot, filters, emergency action, adaptive layout and list fallback are retained.
+- [x] Source data updates when filtered results change; deduplicate tile copies, reject obsolete source revisions and cancel old group lookups on filtering, map movement or renderer cleanup. Selection alone does not refit the camera.
+- [x] Typecheck, production build and 72/72 automated tests (64 previous + 4 marker-data + 4 group/lifecycle tests). Smoke-check installed clustering engine with identical points, group count/revision, expansion zoom and leaf lookup.
+- [ ] Consolidated manual acceptance: inspect branded pins and pending/selected states on portrait and landscape; tap/click and keyboard-select pins; pan/zoom/pinch to merge/split numbered groups; verify overlapping-coordinate chooser, close and List fallback; apply/reset filters, zero results and selection state without unwanted camera resets; check attribution, location dot, emergency action and map/list switches on web and Android.
+
+Files: src/components/MapView.vue, src/composables/useMap.ts, src/composables/restroomMarkers.ts, src/composables/restroomMarkers.test.ts, src/composables/useMap.test.ts, README.md. Existing ExplorePage.vue interface is unchanged. The pins still represent demo/sample data until the production repository phase.
 
 ### A5.4. Search radius and current location
 - [ ] Display accurate radius, current location and recenter control; retain filters.
