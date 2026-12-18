@@ -1,7 +1,7 @@
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl'
 import {
-  isMapCoordinate, mapCoordinates, MAP_LOAD_TIMEOUT_MS, MAP_LOCATION_LABELS,
+  isMapCoordinate, mapCoordinates, MAP_LOAD_TIMEOUT_MS, MAP_SLOW_LOAD_MS, MAP_LOCATION_LABELS,
   radiusBounds, resolveMapStyleUrl, searchRadiusFeature, SEARCH_RADIUS_SOURCE_ID,
   SEARCH_RADIUS_FILL_ID, SEARCH_RADIUS_LINE_ID, type MapLocationStatus,
 } from '@/config/map'
@@ -40,7 +40,17 @@ export function useMap(
 ) {
   const status = ref<'loading' | 'ready' | 'error'>('loading')
   const error = ref<string | null>(null)
-  const warning = ref<string | null>(null)
+  // Browser connectivity is a hint, not proof that the tile provider is reachable.
+  const offline = ref(navigator.onLine === false)
+  const slow = ref(false)
+  const mapWarning = ref<string | null>(null)
+  const markerWarning = ref<string | null>(null)
+  const warning = computed(() => offline.value
+    ? 'You appear to be offline. Street map details may be missing. ' +
+      (input.picking ? 'Cancel and use GPS instead.' : 'List view still works.')
+    : mapWarning.value ?? markerWarning.value)
+  const canPick = computed(() => status.value === 'ready' && !offline.value && !mapWarning.value)
+  let offlineFailure = false
   const clusterChoice = shallowRef<ClusterChoice | null>(null)
   let map: LibreMap | null = null
   let runtime: MapRuntime | null = null
@@ -49,6 +59,7 @@ export function useMap(
   let restroomMarkers: ReturnType<typeof createRestroomMarkers> | null = null
   let observer: ResizeObserver | null = null
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let slowTimeout: ReturnType<typeof setTimeout> | undefined
   let generation = 0
   let radiusUpdate = 0
   let disposed = false
@@ -57,6 +68,9 @@ export function useMap(
   function clearTimer() {
     clearTimeout(timeout)
     timeout = undefined
+    clearTimeout(slowTimeout)
+    slowTimeout = undefined
+    slow.value = false
   }
 
   function cleanup() {
@@ -84,10 +98,36 @@ export function useMap(
     }
   }
 
-  function fail(message: string) {
+  function fail(message: string, dueToOffline = false) {
+    offlineFailure = dueToOffline
     cleanup()
     error.value = input.picking ? message.replace(/use the list view/gi, 'cancel and use GPS') : message
     status.value = 'error'
+  }
+
+  function onOffline() {
+    offline.value = true
+    if (status.value !== 'ready') {
+      fail('You appear to be offline. Reconnect and retry, or use the list view.', true)
+    }
+    // Keep an already loaded Explore map usable; a picker cannot confirm
+    // coordinates against incomplete street details until it is retried.
+  }
+
+  function onOnline() {
+    if (!offline.value) return
+    offline.value = false
+    if (status.value === 'error' && offlineFailure) {
+      error.value = input.picking
+        ? 'Connection restored. Retry the map or cancel and use GPS.'
+        : 'Connection restored. Retry the map or use the list view.'
+      offlineFailure = false
+    } else if (status.value === 'ready') {
+      mapWarning.value = input.picking
+        ? 'Connection restored. Retry to check street details before confirming a pin.'
+        : 'Connection restored. Retry to reload street details, or use the list view.'
+    }
+    // Explicit retry avoids surprising the user or switching away from List.
   }
 
   function fitSearchArea() {
@@ -179,7 +219,7 @@ export function useMap(
   }
 
   function pickCoordinates(coordinates: LatLng) {
-    if (disposed || !map || status.value !== 'ready' || !input.picking) return
+    if (disposed || !map || !canPick.value || !input.picking || navigator.onLine === false) return
     if (!Number.isFinite(coordinates.lng)) return
     // A repeated world on the map can report longitude outside [-180, 180].
     const lng = coordinates.lng >= -180 && coordinates.lng <= 180
@@ -189,7 +229,7 @@ export function useMap(
   }
 
   function pickMapCenter() {
-    if (map && status.value === 'ready' && input.picking) pickCoordinates(map.getCenter())
+    if (map && canPick.value && input.picking) pickCoordinates(map.getCenter())
   }
 
   function recenter() {
@@ -209,9 +249,20 @@ export function useMap(
     if (!el) return
     status.value = 'loading'
     error.value = null
-    warning.value = null
+    mapWarning.value = null
+    markerWarning.value = null
+    offlineFailure = false
+    offline.value = navigator.onLine === false
     fitPending = true
 
+    if (offline.value) {
+      fail('You appear to be offline. Reconnect and retry, or use the list view.', true)
+      return
+    }
+
+    slowTimeout = setTimeout(() => {
+      if (request === generation && status.value === 'loading') slow.value = true
+    }, MAP_SLOW_LOAD_MS)
     timeout = setTimeout(() => {
       if (request === generation) fail('The street map took too long to load. Retry or use the list view.')
     }, MAP_LOAD_TIMEOUT_MS)
@@ -255,7 +306,7 @@ export function useMap(
             restroomMarkers = createRestroomMarkers(
               created, libre.Marker, input, select,
               choice => { clusterChoice.value = choice },
-              message => { warning.value = message },
+              message => { markerWarning.value = message },
             )
           }
           resize()
@@ -263,11 +314,14 @@ export function useMap(
           if (request === generation) fail('Could not prepare map overlays. Retry or use the list view.')
         }
       })
-      // Initial failure is bounded by the deadline. Partial tile failures do not
-      // prevent marker/list use; fuller network/recovery behavior remains A5.7.
+      // Errors can concern individual tiles, glyphs or sources, not the entire map.
+      // Keep usable Explore pins; show an explicit retry rather than guessing
+      // that a later load/idle event proves all failed tiles have recovered.
       created.on('error', () => {
-        if (request === generation) warning.value = input.picking
-          ? 'Some map details may be unavailable. You can cancel and use GPS instead.'
+        if (request !== generation) return
+        if (status.value === 'loading') slow.value = true
+        mapWarning.value = input.picking
+          ? 'Some map details may be unavailable. Retry before confirming a pin, or cancel and use GPS.'
           : 'Some map details may be unavailable. List view still works.'
       })
       created.on('webglcontextlost', () => {
@@ -307,14 +361,20 @@ export function useMap(
   watch(() => input.places, () => restroomMarkers?.updatePlaces(), { flush: 'post' })
   watch(() => input.selectedId, () => restroomMarkers?.updateSelection(), { flush: 'post' })
 
-  onMounted(() => { void start() })
+  onMounted(() => {
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    void start()
+  })
   onBeforeUnmount(() => {
     disposed = true
+    window.removeEventListener('offline', onOffline)
+    window.removeEventListener('online', onOnline)
     cleanup()
   })
 
   return {
-    status, error, warning, clusterChoice, retry: start, resize, recenter, pickMapCenter,
+    status, error, warning, offline, slow, canPick, clusterChoice, retry: start, resize, recenter, pickMapCenter,
     closeCluster: () => restroomMarkers?.clearChoice(),
     choosePlace: (id: string) => restroomMarkers?.pick(id),
   }

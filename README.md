@@ -22,7 +22,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
 
-## Street map and directions (A5.2–A5.6)
+## Street map and directions (A5.2–A5.7)
 
 - Use Node.js 22 or newer for the locked MapLibre dependencies, then run `npm ci`.
 - MapLibre GL JS 6.22.0 is pinned; the default OpenFreeMap Liberty style is
@@ -54,8 +54,9 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
   bypass never works in a release. The selected restroom coordinates and GPS
   coordinates are kept separate. Duplicate checking follows the confirmed pin
   and name. Cancel or use GPS instead if the map is unavailable; GPS refresh
-  does not move a confirmed manual pin. Full map failure handling (A5.7)
-  remains planned.
+  does not move a confirmed manual pin. Incomplete street details or lost
+  connectivity prevent choosing/confirming a new map pin until a successful
+  retry; the draft and form remain intact.
 - **Take me there** on Details and Emergency opens Google Maps walking directions
   using the destination coordinates only. Web/PWA use a new-tab HTTPS link;
   Capacitor native uses the pinned App Launcher 6.0.4 HTTPS handoff (Android
@@ -66,6 +67,19 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 - Pan/pinch/zoom use the map itself. Refresh location/places from the Map toolbar;
   pull-to-refresh remains on List to avoid conflicting with map gestures. A
   loading/error state offers List view without requiring the map renderer.
+  After 5 seconds the map explains slow loading; after 20 seconds it stops
+  waiting and offers retry. If the browser reports offline, an initial map load
+  is skipped or canceled immediately. A previously loaded Explore map can
+  retain available pins with a warning that street details may be missing.
+  Retry is available after reconnection or partial map errors; it reloads the
+  map around the latest search inputs, without refreshing GPS or resetting
+  filters/selection. List and emergency search do not require street tiles.
+- Local mock/demo queries and writes are allowed while offline, provided the
+  app is already loaded, local storage works and required GPS is available.
+  They are not live or synced records. Future server data will require online
+  requests; offline app installation/cold-start caching remains Phase B4.
+  External walking directions still depend on Google Maps connectivity or its
+  own available offline data.
 - The style, TileJSON attribution and one Makati sample tile were fetched
   successfully during implementation. Browser/WebGL/mobile rendering and map
   gesture acceptance are deferred to the consolidated final tests.

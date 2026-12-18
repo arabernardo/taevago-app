@@ -8,19 +8,21 @@ import { useSettingsStore } from '@/stores/settings'
 import type { PlaceView } from '@/types'
 import AddPlacePage from './AddPlacePage.vue'
 
-const { gps, navigate, toast } = vi.hoisted(() => ({
-  gps: vi.fn(), navigate: vi.fn(), toast: vi.fn(),
+const { gps, navigate, toast, mapReady } = vi.hoisted(() => ({
+  gps: vi.fn(), navigate: vi.fn(), toast: vi.fn(), mapReady: { set: (_value: boolean) => {} },
 }))
 vi.mock('@capacitor/geolocation', () => ({ Geolocation: { getCurrentPosition: gps } }))
 vi.mock('@/utils/toast', () => ({ showToast: toast }))
 vi.mock('@/components/DemoNotice.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/FeatureChips.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/MapView.vue', async () => {
-  const { defineComponent, h, ref } = await import('vue')
+  const { defineComponent, h, ref, computed } = await import('vue')
   return { default: defineComponent({
     emits: ['pick'], setup(_, { emit, expose }) {
+      const ready = ref(true)
+      mapReady.set = value => { ready.value = value }
       const pickMapCenter = () => emit('pick', { lat: 14.555, lng: 121.0244 })
-      expose({ status: ref('ready'), pickMapCenter })
+      expose({ status: ref('ready'), canPick: computed(() => ready.value), pickMapCenter })
       return () => h('button', { type: 'button', onClick: pickMapCenter }, 'Test map tap')
     },
   }) }
@@ -84,6 +86,28 @@ afterEach(() => {
 })
 
 describe('Add CR confirmed pin submission', () => {
+  it('disables confirmation until street details recover; GPS fallback retains the form', async () => {
+    useSettingsStore().useMockLocation = false
+    await useLocationStore().refresh()
+    await nextTick()
+    const name = root.querySelector<HTMLInputElement>('input[aria-label="Name"]')!
+    name.value = 'Keep this draft'
+    name.dispatchEvent(new Event('input', { bubbles: true }))
+    button('Choose on map').click()
+    await nextTick()
+    button('Test map tap').click()
+    await nextTick()
+    mapReady.set(false)
+    await nextTick()
+    expect(button('Confirm pin').disabled).toBe(true)
+    expect(button('Use map center').disabled).toBe(true)
+    expect(root.textContent).toContain('Proposed pin: 14.55500')
+    button('Use GPS location').click()
+    await nextTick()
+    expect(root.textContent).toContain('Pin: your current location')
+    expect(name.value).toBe('Keep this draft')
+  })
+
   it('keeps the form draft and submits the confirmed pin with the actual GPS position', async () => {
     useSettingsStore().useMockLocation = false
     useSettingsStore().bypassProximity = false

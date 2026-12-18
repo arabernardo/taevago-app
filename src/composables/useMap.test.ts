@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive, ref, type App } from 'vue'
 import { useMap, type MapInput, type MapRuntime } from './useMap'
 import {
-  DEFAULT_MAP_STYLE_URL, MAP_LOAD_TIMEOUT_MS, MAP_LOCATION_LABELS, radiusBounds,
+  DEFAULT_MAP_STYLE_URL, MAP_LOAD_TIMEOUT_MS, MAP_SLOW_LOAD_MS, MAP_LOCATION_LABELS, radiusBounds,
   searchRadiusFeature, SEARCH_RADIUS_SOURCE_ID, SEARCH_RADIUS_FILL_ID, SEARCH_RADIUS_LINE_ID,
 } from '@/config/map'
 import type { LatLng, PlaceView } from '@/types'
@@ -91,6 +91,7 @@ class FakeObserver {
 const fakeRuntime = { Map: FakeMap, Marker: FakeMarker, NavigationControl: class {} } as unknown as MapRuntime
 let app: App | undefined
 let root: HTMLElement
+let onlineSpy: { mockReturnValue: (value: boolean) => unknown }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -98,6 +99,7 @@ beforeEach(() => {
   FakeMarker.instances = []
   FakeObserver.instances = []
   vi.stubGlobal('ResizeObserver', FakeObserver)
+  onlineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
   root = document.createElement('div')
   document.body.append(root)
 })
@@ -106,8 +108,14 @@ afterEach(() => {
   app = undefined
   root.remove()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
+
+function setOnline(value: boolean) {
+  onlineSpy.mockReturnValue(value)
+  window.dispatchEvent(new Event(value ? 'online' : 'offline'))
+}
 
 async function mount(load = vi.fn(async () => fakeRuntime), initial: Partial<MapInput> = {}) {
   const input = reactive<MapInput>({ center, radiusM: 1000, places: [place('p1'), place('p2', 14.552, 'pending')], selectedId: null, ...initial })
@@ -447,6 +455,101 @@ describe('MapLibre lifecycle and existing selection contract', () => {
     expect(map.remove).toHaveBeenCalledOnce()
   })
 
+  it('shows a slow-load message before the deadline and clears both timers on load', async () => {
+    const { api } = await mount()
+    await vi.advanceTimersByTimeAsync(MAP_SLOW_LOAD_MS - 1)
+    expect(api.slow.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(api.slow.value).toBe(true)
+    expect(api.status.value).toBe('loading')
+    FakeMap.instances[0].fire('load')
+    expect(api.slow.value).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(MAP_LOAD_TIMEOUT_MS)
+    expect(api.status.value).toBe('ready')
+  })
+
+  it('skips renderer loading when offline and offers manual retry on reconnection', async () => {
+    onlineSpy.mockReturnValue(false)
+    const load = vi.fn(async () => fakeRuntime)
+    const { api } = await mount(load)
+    expect(api.status.value).toBe('error')
+    expect(api.offline.value).toBe(true)
+    expect(api.error.value).toMatch(/offline/)
+    expect(load).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+    await api.retry()
+    expect(load).not.toHaveBeenCalled()
+    setOnline(true)
+    expect(api.error.value).toMatch(/Connection restored/)
+    expect(api.offline.value).toBe(false)
+    expect(load).not.toHaveBeenCalled()
+    await api.retry()
+    FakeMap.instances[0].fire('load')
+    expect(api.status.value).toBe('ready')
+  })
+
+  it('invalidates a pending import as soon as the connection drops', async () => {
+    let resolve!: (runtime: MapRuntime) => void
+    const { api } = await mount(vi.fn(() => new Promise(yes => { resolve = yes })))
+    setOnline(false)
+    expect(api.status.value).toBe('error')
+    expect(vi.getTimerCount()).toBe(0)
+    resolve(fakeRuntime)
+    await Promise.resolve()
+    expect(FakeMap.instances).toHaveLength(0)
+    expect(api.error.value).toMatch(/offline/)
+  })
+
+  it('retains existing Explore pins and current inputs during loss and explicit recovery', async () => {
+    const { input, api, select } = await mount()
+    const old = FakeMap.instances[0]
+    old.fire('load')
+    input.radiusM = 500
+    input.selectedId = 'p1'
+    await nextTick()
+    setOnline(false)
+    expect(api.status.value).toBe('ready')
+    expect(api.warning.value).toMatch(/offline/)
+    root.querySelector<HTMLButtonElement>('[aria-label="Sample p1"]')!.click()
+    expect(select).toHaveBeenCalledWith('p1')
+    expect(old.remove).not.toHaveBeenCalled()
+    setOnline(true)
+    expect(api.warning.value).toMatch(/Connection restored/)
+    expect(FakeMap.instances).toHaveLength(1)
+    await api.retry()
+    old.fire('error')
+    old.fire('load')
+    expect(api.status.value).toBe('loading')
+    const replacement = FakeMap.instances[1]
+    replacement.fire('load')
+    expect(api.warning.value).toBeNull()
+    expect(replacement.searchRadius.data).toEqual(searchRadiusFeature(center, 500))
+    expect(root.querySelector('[aria-label="Sample p1"]')?.getAttribute('aria-pressed')).toBe('true')
+    expect(input.places).toHaveLength(2)
+  })
+
+  it('retains an initial partial-error warning when a load event still arrives', async () => {
+    const { api } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('error')
+    expect(api.slow.value).toBe(true)
+    map.fire('load')
+    expect(api.status.value).toBe('ready')
+    expect(api.warning.value).toMatch(/Some map details/)
+    expect(api.slow.value).toBe(false)
+  })
+
+  it('stops listening to connectivity after unmount', async () => {
+    const { api } = await mount()
+    FakeMap.instances[0].fire('load')
+    app!.unmount()
+    app = undefined
+    setOnline(false)
+    expect(api.offline.value).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('handles renderer import failure without crashing the rest of the page', async () => {
     const load = vi.fn().mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce(fakeRuntime)
     const { api } = await mount(load)
@@ -513,6 +616,29 @@ describe('Add CR map picking', () => {
     map.fire('click', { lngLat: center })
     expect(pick).toHaveBeenCalledOnce()
     expect(FakeMarker.instances.every(marker => marker.remove.mock.calls.length === 1)).toBe(true)
+  })
+
+  it('blocks picking on incomplete street tiles and offline, preserves draft, and recovers on retry', async () => {
+    const { api, input, pick } = await mount(undefined, { picking: true, pickedPosition: center })
+    const old = FakeMap.instances[0]
+    old.fire('load')
+    expect(api.canPick.value).toBe(true)
+    old.fire('error')
+    expect(api.canPick.value).toBe(false)
+    old.fire('click', { lngLat: center })
+    api.pickMapCenter()
+    expect(pick).not.toHaveBeenCalled()
+    setOnline(false)
+    expect(api.warning.value).toMatch(/GPS/)
+    setOnline(true)
+    expect(api.canPick.value).toBe(false)
+    await api.retry()
+    FakeMap.instances[1].fire('load')
+    expect(api.canPick.value).toBe(true)
+    expect(input.pickedPosition).toEqual(center)
+    expect(root.querySelector('.taevago-map-picked-pin')).not.toBeNull()
+    api.pickMapCenter()
+    expect(pick).toHaveBeenCalledWith(center)
   })
 
   it('does not pick locations in normal Explore mode', async () => {

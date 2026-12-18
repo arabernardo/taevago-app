@@ -42,8 +42,8 @@
             </p>
             <p v-if="draftIssue" class="pin-issue" role="status">{{ draftIssue }}</p>
             <div class="pin-actions">
-              <ion-button fill="outline" :disabled="pickerMap?.status !== 'ready'" @click="pickerMap?.pickMapCenter()">Use map center</ion-button>
-              <ion-button :disabled="pickerMap?.status !== 'ready' || !!draftIssue || !draft" @click="confirm()">Confirm pin</ion-button>
+              <ion-button fill="outline" :disabled="!pickerMap?.canPick" @click="pickerMap?.pickMapCenter()">Use map center</ion-button>
+              <ion-button :disabled="!pickerMap?.canPick || !!draftIssue || !draft" @click="confirmMapPin()">Confirm pin</ion-button>
               <ion-button fill="clear" @click="cancel()">Cancel</ion-button>
               <ion-button fill="clear" @click="useGps()">Use GPS location</ion-button>
             </div>
@@ -176,6 +176,9 @@ const { confirmed, draft, editing, pin, pinIssue, draftIssue, pinDistance, draft
   computed(() => loc.contributionIssue),
   computed(() => settings.bypassProximity),
 )
+function confirmMapPin() {
+  if (pickerMap.value?.canPick && navigator.onLine !== false) confirm()
+}
 onIonViewWillEnter(() => loc.refresh())
 onIonViewWillLeave(cancel)
 const qc = useQueryClient()

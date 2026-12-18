@@ -6,6 +6,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import { appEnvironment } from './config/environment'
+import { queryDefaultsFor } from './config/queryDefaults'
 
 import '@ionic/vue/css/core.css'
 import '@ionic/vue/css/normalize.css'
@@ -28,6 +29,12 @@ const showPhoneFrame = appEnvironment.allowDevTools && !isNative && !isStandalon
 
 document.documentElement.classList.toggle('web-phone-frame', showPhoneFrame)
 
-const app = createApp(App).use(IonicVue).use(createPinia()).use(VueQueryPlugin).use(router)
+const app = createApp(App)
+  .use(IonicVue)
+  .use(createPinia())
+  .use(VueQueryPlugin, {
+    queryClientConfig: { defaultOptions: queryDefaultsFor(appEnvironment.dataSource) },
+  })
+  .use(router)
 
 router.isReady().then(() => app.mount('#app'))

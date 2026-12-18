@@ -13,7 +13,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1–A5.6 implemented; automated verification passed (127/127); manual acceptance deferred |
+| A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
@@ -225,7 +225,7 @@ Pricing and terms must be rechecked before launch: [OpenFreeMap](https://openfre
 - [x] Replace placeholder internals in src/components/MapView.vue while preserving center, places, radiusM, selectedId and select event. Basic geographic pins, location dot, pan/pinch and zoom controls are present; clustering remains A5.3.
 - [x] Create src/composables/useMap.ts and src/config/map.ts; configure optional HTTPS style URL in .env.example and env.d.ts. Default OpenFreeMap Liberty, local Vite-built worker, lazy renderer import.
 - [x] Preserve A3.1.1 layout, selection card, emergency footer and list mode; use container resize observer and cleanup on unmount, refresh toolbar instead of competing map pull gesture.
-- [x] Initial loading deadline, graphics-error retry/list state and partial-tile notice; full map network and recovery work remains A5.7.
+- [x] Initial loading deadline, graphics-error retry/list state and partial-tile notice; full map network and recovery work completed in A5.7.
 - [x] Verify typecheck, production build, 64/64 automated tests (49 previous + 7 map config + 8 map lifecycle), production asset delivery, live style JSON, attribution TileJSON and one Makati sample vector tile.
 - [ ] Consolidated manual acceptance: verify rendered streets in Philippine sample area, marker positions and selection/clear, zoom controls, pinch/pan, list switch, map refresh, filters, attribution, empty state, retry, adaptive portrait/landscape layout and existing emergency footer on web and Android.
 - Map tiles require supported browser graphics and internet. The real basemap does not make the sample CRs real or verified. OpenFreeMap receives ordinary tile requests for the displayed map area. No paid API key or offline bulk downloads added.
@@ -278,14 +278,19 @@ Files: src/views/AddPlacePage.vue, src/views/AddPlacePage.test.ts, src/component
 
 Files: src/services/navigation.ts, src/services/navigation.test.ts, src/components/WalkingDirectionsButton.vue, src/components/WalkingDirectionsButton.test.ts, src/views/PlaceDetailPage.vue, src/views/EmergencyPage.vue, src/views/WalkingDirections.test.ts, src/components/PlaceCard.vue, src/services/geo.ts, src/services/services.test.ts, src/services/contributionPin.ts, src/composables/queries.ts, src/composables/useContributionPin.ts, src/constants/rules.ts, package.json, package-lock.json, README.md. In-app walking routing/ETA and any paid routing APIs remain deferred.
 
-### A5.7. Map failure and fallback
-- [ ] Handle slow network, map load failure and retry; keep list and emergency search usable independently of map tiles.
-- [ ] Test pan, pinch, markers, radius, selection, rotation, Philippine coverage, attribution and Android WebView performance.
-- [ ] Keep mock restroom data clearly labeled until D1/D4; no claim of real restroom availability.
-- Files: src/components/MapView.vue, src/views/ExplorePage.vue, src/views/EmergencyPage.vue, src/composables/useMap.ts.
+### A5.7. Map failure and fallback (implemented; manual acceptance deferred)
+
+- [x] Show a slow-loading message after 5 seconds (or an initial renderer error), retain the 20-second initial-load deadline, and provide a List/Cancel action throughout loading. If the browser reports offline, skip startup or cancel loading immediately. Listen for online/offline events only while the map is mounted; ignore old generation callbacks and clear both timers on load/retry/unmount.
+- [x] Keep a loaded Explore map, available local markers and selected place usable on partial tile errors or loss of connectivity; label street details as possibly missing. Show Retry and List beside the warning. Disable Retry while reported offline, then allow explicit retry after reconnect; do not force a view switch or assume provider recovery from the browser's online flag. Retry reloads the renderer using the current GPS/radius/results/selection, not a new GPS request. Preserve existing graphics-error and overlay-failure fallback.
+- [x] Keep Add CR draft and form state. Disable map tap, map-center selection and confirmation when street details report errors or connectivity is lost until a successful retry; keep Cancel and GPS-only fallback available. All earlier GPS/proximity and duplicate validation still apply.
+- [x] Configure Vue Query to run local demo/mock reads and writes even when offline; future server-backed repositories keep normal online-only requests. Explore/List, Details and Emergency are independent of street tiles (valid GPS still required for nearby and emergency search); no screen rewrite or additional dependencies. Existing demo notices remain; none of the sample restrooms represents verified real availability. Offline cold-start/app caching is B4, live data and sync are Phase D, and external directions may require internet.
+- [x] Typecheck, production build and 140/140 automated tests (127 previous + 7 map lifecycle/recovery/picker + 2 warning/fallback UI + 1 Add CR fallback + 3 offline repository/query-policy tests).
+- [ ] Consolidated manual acceptance: throttle network and verify 5-second slow notice and 20-second retry state; block the map host while internet remains available; disable network before and during loading/after ready, confirm retry disabled while offline and enabled after reconnect; verify partial tiles, graphics failure, List and TAE NA! remain accessible with valid GPS and already-loaded demo; change radius/filters and select a restroom, retry/open List/return to Map without resetting valid selection or filters; test Add CR partial/offline error blocks pin confirmation without losing form or draft; test GPS-only fallback (still validate location); verify no stuck loading, duplicate renderer or late callbacks. Verify pan, pinch, cluster and individual markers, recenter, radius/selection, rotation, narrow/landscape touch targets, Philippine coverage, attribution, demo labels and Android WebView performance. Physical-device/browser and native verification remain deferred to consolidated A7/C acceptance.
+
+Files: src/config/map.ts, src/config/queryDefaults.ts, src/main.ts, src/composables/useMap.ts, src/components/MapView.vue, src/views/AddPlacePage.vue, src/composables/useMap.test.ts, src/components/MapView.test.ts, src/views/AddPlacePage.test.ts, src/composables/queries.test.ts, README.md. Existing ExplorePage.vue and EmergencyPage.vue remain independent of the renderer; the shared query configuration enables their local searches offline. No new packages or paid map service.
 
 ### A6. Emergency reliability (0.5–1 day)
-- [ ] Add src/services/navigation.ts for external directions.
+- [x] External directions implemented in A5.6 (src/services/navigation.ts and WalkingDirectionsButton.vue); preserve this behavior while improving emergency recommendations.
 - [ ] Improve estimates, opening hours and ranking: src/services/geo.ts, src/services/time.ts, src/services/placeView.ts, src/services/emergency.ts.
 - [ ] Update emergency/detail screens and add tests in src/services/services.test.ts.
 - [ ] Show unknown availability explicitly and avoid promising that a restroom is open.

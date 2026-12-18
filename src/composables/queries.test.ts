@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, ref, type App } from 'vue'
 import { createPinia, disposePinia, type Pinia } from 'pinia'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import { useDuplicateCheck, useEmergencyCandidates, usePlace } from './queries'
+import { onlineManager, QueryClient, VueQueryPlugin, useMutation } from '@tanstack/vue-query'
+import { useDuplicateCheck, useEmergencyCandidates, useNearbyPlaces, usePlace } from './queries'
+import { queryDefaultsFor } from '@/config/queryDefaults'
+import { appEnvironment } from '@/config/environment'
+import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
 import { useSettingsStore } from '@/stores/settings'
 import { mockConfig } from '@/repositories/mock/config'
@@ -35,7 +38,8 @@ beforeEach(() => {
   resetDb()
   mockConfig.delayMs = 0
   pinia = createPinia()
-  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const defaults = queryDefaultsFor(appEnvironment.dataSource)
+  client = new QueryClient({ defaultOptions: { ...defaults, queries: { ...defaults.queries, retry: false, gcTime: 0 } } })
   element = document.createElement('div')
   document.body.appendChild(element)
 })
@@ -43,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   app?.unmount()
   client.clear()
+  onlineManager.setOnline(true)
   disposePinia(pinia)
   element.remove()
   vi.restoreAllMocks()
@@ -118,5 +123,50 @@ describe('Duplicate queries for the selected restroom', () => {
     await Promise.resolve()
     expect(query.data.value?.pin).toEqual(pin.value)
     expect(matchesDuplicateCheck(query.data.value, pin.value, name.value)).toBe(true)
+  })
+})
+
+describe('Local demo repositories without network connectivity', () => {
+  it('loads nearby, emergency, detail and duplicate results offline, including filter changes', async () => {
+    onlineManager.setOnline(false)
+    const read = vi.spyOn(placeRepo, 'getNearby')
+    gps.mockResolvedValue({ coords: { latitude: 14.5547, longitude: 121.0244, accuracy: 15 }, timestamp: Date.now() })
+    const { loc, filters, nearby, emergency, detail, duplicates } = mountQueries(() => {
+      useSettingsStore().useMockLocation = false
+      const loc = useLocationStore()
+      return { loc, filters: useFiltersStore(), nearby: useNearbyPlaces(),
+        emergency: useEmergencyCandidates(), detail: usePlace(ref('p1')),
+        duplicates: useDuplicateCheck(ref('New restroom'), ref({ lat: 14.5547, lng: 121.0244 })) }
+    })
+    await loc.refresh()
+    await vi.waitFor(() => {
+      expect(nearby.isSuccess.value).toBe(true)
+      expect(emergency.isSuccess.value).toBe(true)
+      expect(detail.isSuccess.value).toBe(true)
+      expect(duplicates.isSuccess.value).toBe(true)
+    })
+    expect(nearby.fetchStatus.value).toBe('idle')
+    expect(emergency.fetchStatus.value).toBe('idle')
+    expect(detail.data.value?.id).toBe('p1')
+    expect(read.mock.calls.some(([args]) => args.radiusM === 3000)).toBe(true)
+    filters.radiusM = 300
+    await vi.waitFor(() => expect(read.mock.calls.some(([args]) => args.radiusM === 300)).toBe(true))
+    expect(await emergency.refetch()).toMatchObject({ isSuccess: true })
+    expect(onlineManager.isOnline()).toBe(false)
+  })
+
+  it('allows a local mutation without claiming to sync to a server', async () => {
+    onlineManager.setOnline(false)
+    const save = vi.fn(async () => { localStorage.setItem('offline-test', 'saved'); return true })
+    const mutation = mountQueries(() => useMutation({ mutationFn: save }))
+    await expect(mutation.mutateAsync()).resolves.toBe(true)
+    expect(localStorage.getItem('offline-test')).toBe('saved')
+    expect(mutation.isPaused.value).toBe(false)
+  })
+
+  it('retains the online-only defaults for future server repositories', () => {
+    expect(queryDefaultsFor('supabase')).toEqual({
+      queries: { networkMode: 'online' }, mutations: { networkMode: 'online' },
+    })
   })
 })

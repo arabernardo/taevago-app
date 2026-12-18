@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, reactive, ref, shallowRef, type App } from 'vue'
+import { computed, createApp, h, nextTick, reactive, ref, shallowRef, type App } from 'vue'
 import type { MapLocationStatus } from '@/config/map'
 import type { ClusterChoice } from '@/composables/restroomMarkers'
 import { useMap } from '@/composables/useMap'
@@ -31,17 +31,20 @@ afterEach(() => {
 function mount(initialStatus: 'loading' | 'ready' | 'error' = 'ready', picking = false) {
   const status = ref(initialStatus)
   const warning = ref<string | null>(null)
+  const offline = ref(false)
+  const slow = ref(false)
+  const retry = vi.fn(async () => {})
   const recenter = vi.fn()
   const showList = vi.fn()
   const props = reactive({ center: { lat: 14.55, lng: 121.02 }, places: [], radiusM: 1000,
     locationStatus: 'reported' as MapLocationStatus, picking })
   vi.mocked(useMap).mockReturnValue({
-    status, warning, error: ref('Map unavailable'), clusterChoice: shallowRef<ClusterChoice | null>(null),
-    recenter, pickMapCenter: vi.fn(), resize: vi.fn(), retry: vi.fn(async () => {}), closeCluster: vi.fn(), choosePlace: vi.fn(),
+    status, warning: computed(() => warning.value), offline, slow, canPick: computed(() => true), error: ref('Map unavailable'), clusterChoice: shallowRef<ClusterChoice | null>(null),
+    recenter, pickMapCenter: vi.fn(), resize: vi.fn(), retry, closeCluster: vi.fn(), choosePlace: vi.fn(),
   })
   app = createApp({ setup: () => () => h(MapView, { ...props, onShowList: showList }) })
   app.mount(root)
-  return { status, warning, props, recenter, showList }
+  return { status, warning, offline, slow, retry, props, recenter, showList }
 }
 
 describe('Search area and recenter UI', () => {
@@ -75,6 +78,33 @@ describe('Search area and recenter UI', () => {
     const cancel = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Cancel map picker'))
     expect(cancel).toBeDefined()
     cancel!.click()
+    expect(showList).toHaveBeenCalledOnce()
+  })
+
+  it('offers retry and list actions for partial failures, disabling retry while offline', async () => {
+    const { warning, offline, retry, showList } = mount()
+    warning.value = 'Some street details are missing.'
+    await nextTick()
+    const button = (label: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!
+    button('Retry map').click()
+    expect(retry).toHaveBeenCalledOnce()
+    offline.value = true
+    await nextTick()
+    expect(button('Retry map').disabled).toBe(true)
+    button('Use list view').click()
+    expect(showList).toHaveBeenCalledOnce()
+    offline.value = false
+    await nextTick()
+    expect(button('Retry map').disabled).toBe(false)
+  })
+
+  it('communicates slow loading while keeping the fallback button available', async () => {
+    const { slow, showList } = mount('loading')
+    slow.value = true
+    await nextTick()
+    expect(root.textContent).toContain('taking longer than usual')
+    const list = [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Use list view')!
+    list.click()
     expect(showList).toHaveBeenCalledOnce()
   })
 

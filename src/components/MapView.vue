@@ -12,7 +12,13 @@
           title="Recenter map" @click="recenter()">
           <ion-icon :icon="locateOutline" aria-hidden="true" />
         </button>
-        <span v-if="warning" class="map-warning" role="status">{{ warning }}</span>
+        <div v-if="warning" class="map-warning">
+          <span role="status">{{ warning }}</span>
+          <div class="map-actions">
+            <ion-button size="small" :disabled="offline" @click="retry()">Retry map</ion-button>
+            <ion-button size="small" fill="outline" @click="emit('show-list')">{{ picking ? 'Cancel map picker' : 'Use list view' }}</ion-button>
+          </div>
+        </div>
       </div>
       <section v-if="clusterChoice" class="cluster-choice" aria-label="Restrooms in this group">
         <header>
@@ -35,11 +41,11 @@
     <div v-else class="map-message" role="status">
       <template v-if="status === 'loading'">
         <ion-spinner name="crescent" />
-        <p>Loading street map...</p>
+        <p>{{ slow ? 'Street map is taking longer than usual. You can keep going without it.' : 'Loading street map...' }}</p>
       </template>
       <p v-else>{{ error }}</p>
       <div class="map-actions">
-        <ion-button v-if="status === 'error'" size="small" @click="retry()">Retry map</ion-button>
+        <ion-button v-if="status === 'error'" size="small" :disabled="offline" @click="retry()">Retry map</ion-button>
         <ion-button size="small" fill="outline" @click="emit('show-list')">{{ picking ? 'Cancel map picker' : 'Use list view' }}</ion-button>
       </div>
     </div>
@@ -60,8 +66,8 @@ import type { LatLng, PlaceView } from '@/types'
 const props = defineProps<{ center: LatLng; places: PlaceView[]; radiusM: number; selectedId?: string | null; locationStatus?: MapLocationStatus; picking?: boolean; pickedPosition?: LatLng | null }>()
 const emit = defineEmits<{ select: [id: string]; pick: [position: LatLng]; 'show-list': [] }>()
 const container = ref<HTMLElement | null>(null)
-const { status, error, warning, clusterChoice, closeCluster, choosePlace, retry, resize, recenter, pickMapCenter } = useMap(container, props, id => emit('select', id), undefined, position => emit('pick', position))
-defineExpose({ resize, pickMapCenter, status })
+const { status, error, warning, offline, slow, canPick, clusterChoice, closeCluster, choosePlace, retry, resize, recenter, pickMapCenter } = useMap(container, props, id => emit('select', id), undefined, position => emit('pick', position))
+defineExpose({ resize, pickMapCenter, status, canPick })
 </script>
 
 <style scoped>
@@ -97,7 +103,9 @@ defineExpose({ resize, pickMapCenter, status })
 }
 .map-hint { flex: 0 1 auto; max-width: 100%; }
 .map-hint strong, .map-hint span { display: block; }
-.map-warning { flex-basis: 100%; }
+.map-warning { flex-basis: 100%; max-width: 100%; }
+.map-warning .map-actions { pointer-events: auto; justify-content: flex-start; }
+.map-warning .map-actions ion-button { margin: 0; }
 .map-recenter {
   display: grid; place-items: center; width: 44px; height: 44px;
   flex: 0 0 44px; padding: 0; border: 1px solid #d5dee0; border-radius: 8px;

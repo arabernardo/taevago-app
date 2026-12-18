@@ -4,6 +4,7 @@ import { EARTH_RADIUS_M } from '@/services/geo'
 
 /** Public tile style; no account, API key or paid routing service is required. */
 export const DEFAULT_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+export const MAP_SLOW_LOAD_MS = 5_000
 export const MAP_LOAD_TIMEOUT_MS = 20_000
 const MAX_MERCATOR_LAT = 85.051129
 export const SEARCH_RADIUS_SOURCE_ID = 'taevago-search-radius'
