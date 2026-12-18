@@ -16,7 +16,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A5 — GPS and real maps | A5.1 implemented; automated verification passed; manual acceptance deferred to final release testing |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
-| B — PWA and Vercel | Pending; B3 icon design prioritized before A5.2 |
+| B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 
@@ -29,7 +29,7 @@ The original audit below is retained as historical context; the roadmap reflects
 - Prioritize direct Android installation before Play Store publishing.
 - Retain mock data for development and explicitly labeled demos.
 - Continue implementation without pausing for per-phase manual acceptance from A5.1 onward; run typecheck, automated tests and build as changes are made. Preserve all manual checklists and consolidate them into one final acceptance pass before release. Earlier A1–A4 acceptance results remain recorded.
-- Prioritize B3 icon artwork and favicon now, before A5.2. User selects the design first; reuse the selected artwork for PWA and Android branding.
+- B3 icon artwork and favicon prioritized before A5.2; user selected Option A (toilet inside a location pin). Reuse the approved artwork for PWA and Android branding.
 
 ## 1. Executive summary
 
@@ -297,14 +297,16 @@ A manifest tells the browser the app name, icons, colors and launch behavior.
 
 Standalone hides the usual browser address bar.
 
-### B3. Icons (prioritized before A5.2)
-- [ ] Select original Taevago app-icon artwork (design approval pending).
-- [ ] Create public/icons/icon-192.png, public/icons/icon-512.png, public/icons/maskable-512.png and public/favicon.ico.
-- [ ] Reference favicon in index.html to replace the default browser globe.
+### B3. Icons (artwork and assets implemented before A5.2)
+- [x] User selected original Taevago Option A: white location pin with teal toilet silhouette. Finalized at the existing primary brand color #0f9d8a.
+- [x] Create reusable public/icons/icon-1024.png master, public/icons/icon-192.png, public/icons/icon-512.png, public/icons/maskable-512.png and public/favicon.ico (16, 32 and 48 px).
+- [x] Reference favicon in index.html using the Vite base URL to replace the default browser globe.
+- [x] Verify asset dimensions, opaque maskable background, safe-area clearance, typecheck, automated tests, production build and preview HTTP availability.
+- [ ] Visually verify browser favicon and launcher appearances during final consolidated acceptance.
 - [ ] Reference PWA icons in vite.config.ts when B1/B2 are implemented.
 - Reuse the approved artwork for Android C6 when the native project exists.
 
-A maskable icon adapts to different launcher shapes.
+A maskable icon adapts to different launcher shapes; the symbol is padded to remain inside the central 80% diameter safe circle. PWA manifest registration remains B1/B2; Android-specific launcher resources remain C6.
 
 ### B4. Offline support
 - [ ] Configure service worker generation in vite.config.ts and web-only registration in src/main.ts.
@@ -461,7 +463,7 @@ User-generated content is information contributed by users.
 | Order | Task | Rough effort |
 |---|---|---|
 | 1 | Baseline, mobile layout and viewport | Part of 2–3 days |
-| 1a | B3 icon design and favicon (prioritized now) | Before A5.2 |
+| 1a | B3 icon design, favicon and reusable assets | Implemented; manifest wiring remains later |
 | 2 | Location and emergency reliability | Part of 2–3 days |
 | 2a | Real map, markers, location picker and navigation | 2–5 days (rough estimate) |
 | 3 | Deploy labeled demo and PWA | 1–2 days |

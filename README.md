@@ -22,6 +22,24 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
 
+## Branding assets (B3)
+
+Taevago uses the approved Option A icon: a white location pin with a teal toilet
+silhouette, on the primary brand color `#0f9d8a`. The favicon is configured in
+`index.html` and the following public files are copied into the Vite build:
+
+| File | Use |
+|---|---|
+| `public/favicon.ico` | Browser tab (16, 32 and 48 px ICO frames) |
+| `public/icons/icon-1024.png` | Square master for future platform exports |
+| `public/icons/icon-192.png` | PWA standard icon |
+| `public/icons/icon-512.png` | PWA standard icon |
+| `public/icons/maskable-512.png` | Opaque, padded PWA icon for launcher masks |
+
+The PWA manifest will reference the 192/512 icons and the maskable icon when
+B1/B2 are implemented. Reuse the master for native Android launcher assets in
+C6. Browser/PWA/Android visual checks are deferred to final acceptance.
+
 ## Architecture rules
 - **Pages never import a concrete data source.** They use `src/composables/queries.ts` (TanStack Query) which calls `src/repositories/index.ts`.
 - `src/repositories/types.ts` = the contract. `src/repositories/mock/*` = today's implementation. Add `src/repositories/supabase/*` later and switch it in `repositories/index.ts` (env `VITE_DATA_SOURCE`).
