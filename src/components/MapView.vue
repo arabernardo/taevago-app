@@ -3,10 +3,17 @@
     <div ref="container" class="map-canvas" />
 
     <template v-if="status === 'ready'">
-      <span v-if="warning" class="map-hint" role="status">{{ warning }}</span>
-      <span v-else class="map-hint">
-        {{ formatDistance(radiusM) }} radius<template v-if="!selectedId && places.length"> · Tap a pin or group</template>
-      </span>
+      <div class="map-hud">
+        <div class="map-hint">
+          <strong>{{ formatDistance(radiusM) }} search radius</strong>
+          <span>{{ MAP_LOCATION_LABELS[locationStatus ?? 'reported'] }}</span>
+        </div>
+        <button type="button" class="map-recenter" aria-label="Recenter map on reported location"
+          title="Recenter map" @click="recenter()">
+          <ion-icon :icon="locateOutline" aria-hidden="true" />
+        </button>
+        <span v-if="warning" class="map-warning" role="status">{{ warning }}</span>
+      </div>
       <section v-if="clusterChoice" class="cluster-choice" aria-label="Restrooms in this group">
         <header>
           <strong>{{ clusterChoice.count }} restrooms here</strong>
@@ -41,17 +48,19 @@
 
 <script setup lang="ts">
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { IonButton, IonSpinner } from '@ionic/vue'
+import { IonButton, IonIcon, IonSpinner } from '@ionic/vue'
+import { locateOutline } from 'ionicons/icons'
+import { MAP_LOCATION_LABELS, type MapLocationStatus } from '@/config/map'
 import { ref } from 'vue'
 import { useMap } from '@/composables/useMap'
 import { formatDistance } from '@/services/geo'
 import type { LatLng, PlaceView } from '@/types'
 
 /** Keep the existing map inputs and selection event; add an optional list fallback. */
-const props = defineProps<{ center: LatLng; places: PlaceView[]; radiusM: number; selectedId?: string | null }>()
+const props = defineProps<{ center: LatLng; places: PlaceView[]; radiusM: number; selectedId?: string | null; locationStatus?: MapLocationStatus }>()
 const emit = defineEmits<{ select: [id: string]; 'show-list': [] }>()
 const container = ref<HTMLElement | null>(null)
-const { status, error, warning, clusterChoice, closeCluster, choosePlace, retry, resize } = useMap(container, props, id => emit('select', id))
+const { status, error, warning, clusterChoice, closeCluster, choosePlace, retry, resize, recenter } = useMap(container, props, id => emit('select', id))
 defineExpose({ resize })
 </script>
 
@@ -69,13 +78,27 @@ defineExpose({ resize })
   isolation: isolate;
 }
 .map-canvas { position: absolute; inset: 0; }
-.map-hint {
+.map-hud {
   position: absolute; top: 8px; left: 8px;
-  max-width: calc(100% - 72px);
+  z-index: 3; max-width: calc(100% - 72px);
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px;
+  pointer-events: none;
+}
+.map-hint, .map-warning {
   padding: 5px 10px; border-radius: 12px;
   background: rgba(255,255,255,.95); color: #425653;
-  font-size: 0.75rem; pointer-events: none;
+  font-size: 0.75rem; overflow-wrap: anywhere; min-width: 0;
 }
+.map-hint { flex: 0 1 auto; max-width: 100%; }
+.map-hint strong, .map-hint span { display: block; }
+.map-warning { flex-basis: 100%; }
+.map-recenter {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  flex: 0 0 44px; padding: 0; border: 1px solid #d5dee0; border-radius: 8px;
+  color: #087d6d; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  font-size: 24px; cursor: pointer; pointer-events: auto;
+}
+.map-recenter:focus-visible { outline: 3px solid #085c51; outline-offset: 2px; }
 .map-message {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 8px;
@@ -124,6 +147,12 @@ defineExpose({ resize })
   background: #2f80ed; border: 3px solid white;
   box-shadow: 0 0 0 6px rgba(47,128,237,.25);
   pointer-events: none;
+}
+.map-canvas :deep(.taevago-map-location[data-location-status="mock"]) {
+  background: #7c3aed; box-shadow: 0 0 0 6px rgba(124,58,237,.22);
+}
+.map-canvas :deep(.taevago-map-location[data-location-status="uncertain"]) {
+  background: #ba7910; box-shadow: 0 0 0 6px rgba(186,121,16,.22);
 }
 .map-canvas :deep(.maplibregl-ctrl-group button) { width: 44px; height: 44px; }
 .map-canvas :deep(.maplibregl-ctrl-bottom-right) { max-width: 100%; }

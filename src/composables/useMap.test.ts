@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive, ref, type App } from 'vue'
 import { useMap, type MapInput, type MapRuntime } from './useMap'
-import { DEFAULT_MAP_STYLE_URL, MAP_LOAD_TIMEOUT_MS } from '@/config/map'
+import {
+  DEFAULT_MAP_STYLE_URL, MAP_LOAD_TIMEOUT_MS, MAP_LOCATION_LABELS, radiusBounds,
+  searchRadiusFeature, SEARCH_RADIUS_SOURCE_ID, SEARCH_RADIUS_FILL_ID, SEARCH_RADIUS_LINE_ID,
+} from '@/config/map'
 import type { PlaceView } from '@/types'
 import type { Feature, FeatureCollection, Point } from 'geojson'
+type SourceData = Feature | FeatureCollection
 import { RESTROOM_SOURCE_ID, RESTROOM_LAYER_ID } from './restroomMarkers'
 
 function cluster(id = 11, count = 2, revision = 1): Feature<Point> {
@@ -14,13 +18,14 @@ function cluster(id = 11, count = 2, revision = 1): Feature<Point> {
 class FakeSource {
   features: Feature[]
   leaves: Feature[]
-  constructor(data: FeatureCollection<Point>) {
-    this.features = data.features
-    this.leaves = data.features
+  constructor(public data: SourceData) {
+    this.features = data.type === 'FeatureCollection' ? data.features : [data]
+    this.leaves = this.features
   }
-  setData = vi.fn(async (data: FeatureCollection<Point>) => {
-    this.features = data.features
-    this.leaves = data.features
+  setData = vi.fn(async (data: SourceData) => {
+    this.data = data
+    this.features = data.type === 'FeatureCollection' ? data.features : [data]
+    this.leaves = this.features
   })
   getClusterExpansionZoom = vi.fn(async (_id: number) => 15)
   getClusterLeaves = vi.fn(async (_id: number, _limit: number, _offset: number) => this.leaves)
@@ -35,14 +40,16 @@ class FakeMap {
   static instances: FakeMap[] = []
   handlers = new Map<string, () => void>()
   touchZoomRotate = { disableRotation: vi.fn() }
-  source!: FakeSource
+  sources = new Map<string, FakeSource>()
+  get source() { return this.sources.get(RESTROOM_SOURCE_ID)! }
+  get searchRadius() { return this.sources.get(SEARCH_RADIUS_SOURCE_ID)! }
   loaded = true
-  addSource = vi.fn((_id: string, options: { data: FeatureCollection<Point> }) => {
-    this.source = new FakeSource(options.data)
+  addSource = vi.fn((id: string, options: { data: SourceData }) => {
+    this.sources.set(id, new FakeSource(options.data))
     return this
   })
-  addLayer = vi.fn()
-  getSource = vi.fn(() => this.source)
+  addLayer = vi.fn((_layer: { id: string }) => {})
+  getSource = vi.fn((id: string) => this.sources.get(id))
   isSourceLoaded = vi.fn(() => this.loaded)
   querySourceFeatures = vi.fn(() => this.source.features)
   getZoom = vi.fn(() => 13)
@@ -66,6 +73,7 @@ class FakeMarker {
   setLngLat = vi.fn(() => this)
   addTo = vi.fn((map: FakeMap) => { map.options.container.append(this.element); return this })
   remove = vi.fn(() => { this.element.remove() })
+  getElement = () => this.element
   constructor({ element }: { element: HTMLElement }) {
     this.element = element
     FakeMarker.instances.push(this)
@@ -262,6 +270,112 @@ describe('MapLibre lifecycle and existing selection contract', () => {
     await Promise.resolve()
     expect(api.warning.value).toMatch(/list view/)
     expect(api.status.value).toBe('ready')
+  })
+
+  it('creates the radius overlay beneath the restroom layer and updates it on center/radius changes only', async () => {
+    const { input } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    expect(map.searchRadius.data).toEqual(searchRadiusFeature(center, 1000))
+    expect(map.addLayer.mock.calls.map(([layer]) => layer.id)).toEqual([
+      SEARCH_RADIUS_FILL_ID, SEARCH_RADIUS_LINE_ID, RESTROOM_LAYER_ID,
+    ])
+    input.radiusM = 300
+    await nextTick()
+    expect(map.searchRadius.setData).toHaveBeenCalledWith(searchRadiusFeature(center, 300))
+    const moved = { lat: 14.6, lng: 121.1 }
+    input.center = moved
+    await nextTick()
+    expect(map.searchRadius.setData).toHaveBeenLastCalledWith(searchRadiusFeature(moved, 300))
+    expect(map.searchRadius.setData).toHaveBeenCalledTimes(2)
+    input.places = []
+    input.selectedId = 'p1'
+    await nextTick()
+    expect(map.searchRadius.setData).toHaveBeenCalledTimes(2)
+    expect(map.searchRadius.data).toEqual(searchRadiusFeature(moved, 300))
+    expect(map.source.features).toHaveLength(0)
+  })
+
+  it('keeps radius and camera unchanged when mock/uncertain GPS appearance changes', async () => {
+    const { input } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    map.fitBounds.mockClear()
+    const dot = root.querySelector<HTMLElement>('.taevago-map-location')!
+    expect(dot.dataset.locationStatus).toBe('reported')
+    expect(dot.getAttribute('aria-label')).toBe(MAP_LOCATION_LABELS.reported)
+    input.locationStatus = 'mock'
+    await nextTick()
+    expect(dot.dataset.locationStatus).toBe('mock')
+    expect(dot.getAttribute('aria-label')).toBe(MAP_LOCATION_LABELS.mock)
+    input.locationStatus = 'uncertain'
+    await nextTick()
+    expect(dot.dataset.locationStatus).toBe('uncertain')
+    expect(dot.getAttribute('aria-label')).toBe(MAP_LOCATION_LABELS.uncertain)
+    expect(map.fitBounds).not.toHaveBeenCalled()
+    expect(map.searchRadius.setData).not.toHaveBeenCalled()
+    expect(root.querySelector('.taevago-map-location')).toBe(dot)
+  })
+
+  it('recenters the latest search area without altering selection, filters, or marker data', async () => {
+    const { input, api, select } = await mount()
+    const map = FakeMap.instances[0]
+    api.recenter()
+    expect(map.fitBounds).toHaveBeenCalledTimes(1)
+    map.fire('load')
+    input.selectedId = 'p1'
+    input.radiusM = 500
+    input.center = { lat: 14.6, lng: 121.1 }
+    await nextTick()
+    map.source.features = [cluster()]
+    map.source.getClusterExpansionZoom.mockResolvedValue(20)
+    map.fire('render')
+    root.querySelector<HTMLButtonElement>('.taevago-map-cluster')!.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(api.clusterChoice.value?.count).toBe(2)
+    map.fitBounds.mockClear()
+    map.searchRadius.setData.mockClear()
+    map.source.setData.mockClear()
+    api.recenter()
+    expect(api.clusterChoice.value).toBeNull()
+    expect(map.fitBounds).toHaveBeenCalledWith(radiusBounds(input.center, 500), {
+      padding: 28, maxZoom: 17, duration: 0,
+    })
+    expect(input.selectedId).toBe('p1')
+    expect(input.places).toHaveLength(2)
+    expect(map.searchRadius.setData).not.toHaveBeenCalled()
+    expect(map.source.setData).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the retry/list state when the latest radius update fails', async () => {
+    const { input, api } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    map.searchRadius.setData.mockRejectedValueOnce(new Error('source unavailable'))
+    input.radiusM = 2000
+    await nextTick()
+    await Promise.resolve()
+    expect(api.status.value).toBe('error')
+    expect(api.error.value).toMatch(/search radius/)
+    expect(map.remove).toHaveBeenCalledOnce()
+  })
+
+  it('ignores a failed obsolete radius update after a newer update succeeds', async () => {
+    const { input, api } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    let reject!: (error: Error) => void
+    map.searchRadius.setData.mockImplementationOnce(() => new Promise((_resolve, no) => { reject = no }))
+    input.radiusM = 300
+    await nextTick()
+    input.radiusM = 2000
+    await nextTick()
+    reject(new Error('obsolete update'))
+    await Promise.resolve()
+    expect(api.status.value).toBe('ready')
+    expect(map.searchRadius.data).toEqual(searchRadiusFeature(center, 2000))
   })
 
   it('resizes with the container and refits only on changed radius or center', async () => {

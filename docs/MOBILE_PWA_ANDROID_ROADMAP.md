@@ -13,7 +13,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1–A5.3 implemented; automated verification passed (72/72); manual acceptance deferred |
+| A5 — GPS and real maps | A5.1–A5.4 implemented; automated verification passed (85/85); manual acceptance deferred |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
@@ -241,9 +241,17 @@ Pricing and terms must be rechecked before launch: [OpenFreeMap](https://openfre
 
 Files: src/components/MapView.vue, src/composables/useMap.ts, src/composables/restroomMarkers.ts, src/composables/restroomMarkers.test.ts, src/composables/useMap.test.ts, README.md. Existing ExplorePage.vue interface is unchanged. The pins still represent demo/sample data until the production repository phase.
 
-### A5.4. Search radius and current location
-- [ ] Display accurate radius, current location and recenter control; retain filters.
-- Files: src/components/MapView.vue, src/views/ExplorePage.vue, src/services/geo.ts, src/stores/location.ts.
+### A5.4. Search radius and current location (implemented; manual acceptance deferred)
+
+- [x] Draw a translucent teal search-area polygon with a visible outline using MapLibre's local GeoJSON source (96 geographic segments, same Earth radius as haversineM). The boundary represents straight-line search distance, not walking distance or GPS accuracy.
+- [x] Display the selected radius (300 m, 500 m, 1 km or 2 km); update the overlay and existing location dot/camera when the search radius or GPS coordinates change, even with zero results.
+- [x] Distinguish reported (blue), mock (purple), and uncertain/refreshing (amber) locations with both color and text; reuse the existing location store and GPS safeguards. Existing location notices and refresh remain available.
+- [x] Add an accessible 44px recenter button, restoring the entire search area around the existing fix without requesting GPS again, resetting filters, changing the selected restroom, or rebuilding clusters. A group chooser is closed when recentering.
+- [x] Keep map pan/pinch, filter/selection updates and layout resize independent of recentering. If updating the latest boundary fails, offer retry and List view instead of displaying an incorrect search radius.
+- [x] Typecheck, production build and 85/85 automated tests (72 previous + 6 radius geometry + 5 map lifecycle + 2 MapView UI tests). Installed MapLibre GeoJSON tiling smoke check passed for all four radii and dateline wrapping.
+- [ ] Consolidated manual acceptance: verify the radius boundary and label for all four distances, GPS/ mock/uncertain labels and dot colors, refresh movement, empty results, pan/pinch and recenter, filter/selection preservation, clustering and attribution, narrow portrait and landscape touch layout, and loading/error list fallback on web and Android.
+
+Files: src/config/map.ts, src/services/geo.ts, src/composables/useMap.ts, src/components/MapView.vue, src/views/ExplorePage.vue, src/config/map.test.ts, src/composables/useMap.test.ts, src/components/MapView.test.ts, README.md. No new packages, GPS polling, native permission, API key, or separate map service. The existing src/stores/location.ts already supplies the position and quality status, so it does not need changes.
 
 ### A5.5. Map-based Add CR location picker
 - [ ] Allow selecting and confirming coordinates on the map.

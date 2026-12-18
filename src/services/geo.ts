@@ -1,7 +1,7 @@
 import { WALKING_M_PER_MIN } from '@/constants/rules'
 import type { LatLng } from '@/types'
 
-const EARTH_RADIUS_M = 6371008.8
+export const EARTH_RADIUS_M = 6371008.8
 const toRad = (deg: number) => (deg * Math.PI) / 180
 
 /** Great-circle distance in meters. */

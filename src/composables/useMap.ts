@@ -1,6 +1,10 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
-import type { Map as LibreMap, Marker } from 'maplibre-gl'
-import { isMapCoordinate, mapCoordinates, MAP_LOAD_TIMEOUT_MS, radiusBounds, resolveMapStyleUrl } from '@/config/map'
+import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl'
+import {
+  isMapCoordinate, mapCoordinates, MAP_LOAD_TIMEOUT_MS, MAP_LOCATION_LABELS,
+  radiusBounds, resolveMapStyleUrl, searchRadiusFeature, SEARCH_RADIUS_SOURCE_ID,
+  SEARCH_RADIUS_FILL_ID, SEARCH_RADIUS_LINE_ID, type MapLocationStatus,
+} from '@/config/map'
 import type { LatLng, PlaceView } from '@/types'
 import { createRestroomMarkers, type ClusterChoice } from './restroomMarkers'
 
@@ -9,6 +13,7 @@ export interface MapInput {
   places: PlaceView[]
   radiusM: number
   selectedId?: string | null
+  locationStatus?: MapLocationStatus
 }
 
 export type MapRuntime = Pick<typeof import('maplibre-gl'), 'Map' | 'Marker' | 'NavigationControl'>
@@ -41,6 +46,7 @@ export function useMap(
   let observer: ResizeObserver | null = null
   let timeout: ReturnType<typeof setTimeout> | undefined
   let generation = 0
+  let radiusUpdate = 0
   let disposed = false
   let fitPending = true
 
@@ -94,17 +100,63 @@ export function useMap(
     if (fitPending) fitSearchArea()
   }
 
+  function addSearchRadius(created: LibreMap) {
+    created.addSource(SEARCH_RADIUS_SOURCE_ID, {
+      type: 'geojson', data: searchRadiusFeature(input.center, input.radiusM),
+    })
+    // Add beneath the restroom markers; the polygon has no interactive handler.
+    created.addLayer({
+      id: SEARCH_RADIUS_FILL_ID, type: 'fill', source: SEARCH_RADIUS_SOURCE_ID,
+      paint: { 'fill-color': '#0f9d8a', 'fill-opacity': 0.12 },
+    })
+    created.addLayer({
+      id: SEARCH_RADIUS_LINE_ID, type: 'line', source: SEARCH_RADIUS_SOURCE_ID,
+      paint: { 'line-color': '#087d6d', 'line-opacity': 0.9, 'line-width': 2 },
+    })
+  }
+
+  function syncSearchRadius() {
+    if (!map || status.value !== 'ready') return
+    const request = generation
+    const revision = ++radiusUpdate
+    const onError = () => {
+      if (request === generation && revision === radiusUpdate) {
+        fail('Could not update the search radius. Retry or use the list view.')
+      }
+    }
+    try {
+      const source = map.getSource<GeoJSONSource>(SEARCH_RADIUS_SOURCE_ID)
+      if (!source) { onError(); return }
+      void source.setData(searchRadiusFeature(input.center, input.radiusM)).catch(onError)
+    } catch {
+      onError()
+    }
+  }
+
   function syncLocation() {
     if (!map || !runtime || status.value !== 'ready') return
     if (!locationMarker) {
       const dot = document.createElement('div')
       dot.className = 'taevago-map-location'
       dot.setAttribute('role', 'img')
-      dot.setAttribute('aria-label', 'Your reported location')
       locationMarker = new runtime.Marker({ element: dot, anchor: 'center' })
         .setLngLat(mapCoordinates(input.center)).addTo(map)
+    } else {
+      locationMarker.setLngLat(mapCoordinates(input.center))
     }
-    locationMarker.setLngLat(mapCoordinates(input.center))
+    const locationStatus = input.locationStatus ?? 'reported'
+    const dot = locationMarker.getElement()
+    dot.dataset.locationStatus = locationStatus
+    dot.setAttribute('aria-label', MAP_LOCATION_LABELS[locationStatus])
+  }
+
+  function recenter() {
+    if (!map || status.value !== 'ready') return
+    restroomMarkers?.clearChoice()
+    // Restore the full search area using the existing fix. No GPS or data request,
+    // no changing filters/selection, and no animation that could disrupt touch.
+    fitPending = true
+    resize()
   }
 
   async function start() {
@@ -150,6 +202,7 @@ export function useMap(
         clearTimer()
         try {
           status.value = 'ready'
+          addSearchRadius(created)
           syncLocation()
           restroomMarkers = createRestroomMarkers(
             created, libre.Marker, input, select,
@@ -158,7 +211,7 @@ export function useMap(
           )
           resize()
         } catch {
-          if (request === generation) fail('Could not prepare restroom markers. Retry or use the list view.')
+          if (request === generation) fail('Could not prepare map overlays. Retry or use the list view.')
         }
       })
       // Initial failure is bounded by the deadline. Partial tile failures do not
@@ -192,11 +245,13 @@ export function useMap(
         return
       }
       fitPending = true
+      syncSearchRadius()
       syncLocation()
       resize()
     },
     { flush: 'post' },
   )
+  watch(() => input.locationStatus, syncLocation, { flush: 'post' })
   watch(() => input.places, () => restroomMarkers?.updatePlaces(), { flush: 'post' })
   watch(() => input.selectedId, () => restroomMarkers?.updateSelection(), { flush: 'post' })
 
@@ -207,7 +262,7 @@ export function useMap(
   })
 
   return {
-    status, error, warning, clusterChoice, retry: start, resize,
+    status, error, warning, clusterChoice, retry: start, resize, recenter,
     closeCluster: () => restroomMarkers?.clearChoice(),
     choosePlace: (id: string) => restroomMarkers?.pick(id),
   }

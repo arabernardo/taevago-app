@@ -47,7 +47,7 @@
 
       <template v-else-if="places">
         <div v-if="view === 'map'" class="map-layout" :class="{ 'map-empty': !places.length }">
-          <MapView ref="mapView" :center="loc.position" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = selectedId === $event ? null : $event" @show-list="view = 'list'" />
+          <MapView ref="mapView" :center="loc.position" :location-status="mapLocationStatus" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = selectedId === $event ? null : $event" @show-list="view = 'list'" />
           <div v-if="selected" class="selected-place">
             <ion-button fill="clear" size="small" @click="selectedId = null">Clear selection</ion-button>
             <PlaceCard :place="selected" />
@@ -97,9 +97,13 @@ import { useNearbyPlaces } from '@/composables/queries'
 import { formatDistance } from '@/services/geo'
 import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
+import type { MapLocationStatus } from '@/config/map'
 
 const loc = useLocationStore()
 const filters = useFiltersStore()
+const mapLocationStatus = computed<MapLocationStatus>(() =>
+  loc.fix?.isMock ? 'mock' : loc.emergencyIssue ? 'uncertain' : 'reported',
+)
 const { data: places, isLoading, isError, refetch } = useNearbyPlaces()
 
 const view = ref<'map' | 'list'>('map')

@@ -22,7 +22,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
 
-## Street map (A5.2–A5.3)
+## Street map (A5.2–A5.4)
 
 - Use Node.js 22 or newer for the locked MapLibre dependencies, then run `npm ci`.
 - MapLibre GL JS 6.22.0 is pinned; the default OpenFreeMap Liberty style is
@@ -43,8 +43,12 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
   cannot split within maximum zoom. Pending restrooms have an amber dashed
   border and an unverified label. Groups use the current filtered results,
   without sending restroom data to the basemap provider or adding dependencies.
-  Radius visualization and recenter controls (A5.4), map picker (A5.5) and
-  full failure handling (A5.7) remain planned.
+  A translucent geographic circle shows the selected straight-line search
+  radius (300 m, 500 m, 1 km or 2 km), not a walking route or GPS accuracy.
+  The location dot/label distinguish reported, mock and uncertain locations.
+  Tap the recenter button to restore the entire current search area without
+  requesting GPS again or resetting filters. Map picker (A5.5) and full failure
+  handling (A5.7) remain planned.
 - Pan/pinch/zoom use the map itself. Refresh location/places from the Map toolbar;
   pull-to-refresh remains on List to avoid conflicting with map gestures. A
   loading/error state offers List view without requiring the map renderer.
