@@ -3,6 +3,8 @@ import { MAX_CONTRIBUTE_DISTANCE_M, MAX_NEW_PLACES_PER_DAY, REVIEW_COOLDOWN_DAYS
 
 export type AppErrorCode =
   | 'TOO_FAR'
+  | 'INVALID_LOCATION'
+  | 'DUPLICATE_CHECK'
   | 'RATE_LIMIT'
   | 'DUPLICATE'
   | 'ALREADY_REVIEWED'
@@ -20,6 +22,8 @@ export class AppError extends Error {
 }
 
 const MESSAGES: Record<AppErrorCode, string> = {
+  INVALID_LOCATION: 'The location coordinates are invalid. Refresh your location and choose a valid pin.',
+  DUPLICATE_CHECK: 'Wait for the duplicate check for this name and pin, then review any suggestions.',
   TOO_FAR: `You need to be within ${MAX_CONTRIBUTE_DISTANCE_M} m of the place to do that.`,
   RATE_LIMIT: `You can add up to ${MAX_NEW_PLACES_PER_DAY} new places per day.`,
   DUPLICATE: 'A similar place already exists nearby. Please check the suggestions first.',

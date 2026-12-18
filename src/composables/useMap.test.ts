@@ -5,7 +5,7 @@ import {
   DEFAULT_MAP_STYLE_URL, MAP_LOAD_TIMEOUT_MS, MAP_LOCATION_LABELS, radiusBounds,
   searchRadiusFeature, SEARCH_RADIUS_SOURCE_ID, SEARCH_RADIUS_FILL_ID, SEARCH_RADIUS_LINE_ID,
 } from '@/config/map'
-import type { PlaceView } from '@/types'
+import type { LatLng, PlaceView } from '@/types'
 import type { Feature, FeatureCollection, Point } from 'geojson'
 type SourceData = Feature | FeatureCollection
 import { RESTROOM_SOURCE_ID, RESTROOM_LAYER_ID } from './restroomMarkers'
@@ -38,7 +38,7 @@ function place(id: string, lat = 14.555, status: PlaceView['status'] = 'live'): 
 
 class FakeMap {
   static instances: FakeMap[] = []
-  handlers = new Map<string, () => void>()
+  handlers = new Map<string, (event?: { lngLat: LatLng }) => void>()
   touchZoomRotate = { disableRotation: vi.fn() }
   sources = new Map<string, FakeSource>()
   get source() { return this.sources.get(RESTROOM_SOURCE_ID)! }
@@ -52,6 +52,7 @@ class FakeMap {
   getSource = vi.fn((id: string) => this.sources.get(id))
   isSourceLoaded = vi.fn(() => this.loaded)
   querySourceFeatures = vi.fn(() => this.source.features)
+  getCenter = vi.fn(() => center)
   getZoom = vi.fn(() => 13)
   getMaxZoom = vi.fn(() => 19)
   easeTo = vi.fn()
@@ -62,9 +63,9 @@ class FakeMap {
   constructor(public options: { container: HTMLElement; style: string; center: [number, number] }) {
     FakeMap.instances.push(this)
   }
-  on(name: string, handler: () => void) { this.handlers.set(name, handler); return this }
-  off(name: string, handler: () => void) { if (this.handlers.get(name) === handler) this.handlers.delete(name); return this }
-  fire(name: string) { this.handlers.get(name)?.() }
+  on(name: string, handler: (event?: { lngLat: LatLng }) => void) { this.handlers.set(name, handler); return this }
+  off(name: string, handler: (event?: { lngLat: LatLng }) => void) { if (this.handlers.get(name) === handler) this.handlers.delete(name); return this }
+  fire(name: string, event?: { lngLat: LatLng }) { this.handlers.get(name)?.(event) }
 }
 
 class FakeMarker {
@@ -108,14 +109,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function mount(load = vi.fn(async () => fakeRuntime)) {
-  const input = reactive<MapInput>({ center, radiusM: 1000, places: [place('p1'), place('p2', 14.552, 'pending')], selectedId: null })
+async function mount(load = vi.fn(async () => fakeRuntime), initial: Partial<MapInput> = {}) {
+  const input = reactive<MapInput>({ center, radiusM: 1000, places: [place('p1'), place('p2', 14.552, 'pending')], selectedId: null, ...initial })
   const select = vi.fn()
+  const pick = vi.fn()
   const element = ref<HTMLElement | null>(null)
   let api!: ReturnType<typeof useMap>
   app = createApp({
     setup() {
-      api = useMap(element, input, select, load)
+      api = useMap(element, input, select, load, pick)
       return () => h('div', { ref: (value: unknown) => {
         if (value instanceof HTMLElement) {
           Object.defineProperties(value, {
@@ -130,7 +132,7 @@ async function mount(load = vi.fn(async () => fakeRuntime)) {
   app.mount(root)
   await Promise.resolve()
   await nextTick()
-  return { input, select, api, element }
+  return { input, select, api, element, pick }
 }
 
 describe('MapLibre lifecycle and existing selection contract', () => {
@@ -466,5 +468,60 @@ describe('MapLibre lifecycle and existing selection contract', () => {
     await nextTick()
     expect(FakeMap.instances).toHaveLength(0)
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('Add CR map picking', () => {
+  it('renders a separate draft pin and contribution boundary, not restroom clusters, and emits a tap', async () => {
+    const { input, pick, select, api } = await mount(undefined, { picking: true, radiusM: 150, pickedPosition: center })
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    expect(map.searchRadius.data).toEqual(searchRadiusFeature(center, 150))
+    expect(map.sources.has(RESTROOM_SOURCE_ID)).toBe(false)
+    const pin = root.querySelector('.taevago-map-picked-pin')
+    expect(pin?.getAttribute('aria-label')).toBe('Proposed restroom pin')
+    expect(root.querySelector('.taevago-map-location')).not.toBeNull()
+    const picked = { lat: 14.555, lng: 121.024 }
+    map.fitBounds.mockClear()
+    map.fire('click', { lngLat: picked })
+    expect(pick).toHaveBeenCalledWith(picked)
+    expect(select).not.toHaveBeenCalled()
+    input.pickedPosition = picked
+    await nextTick()
+    expect(FakeMarker.instances[1].setLngLat).toHaveBeenLastCalledWith([picked.lng, picked.lat])
+    expect(root.querySelector('.taevago-map-picked-pin')).toBe(pin)
+    expect(map.fitBounds).not.toHaveBeenCalled()
+    api.recenter()
+    expect(pick).toHaveBeenCalledOnce()
+    expect(input.pickedPosition).toEqual(picked)
+  })
+
+  it('allows keyboard/map center picking and normalizes wrapped longitudes while rejecting invalid taps', async () => {
+    const { api, pick } = await mount(undefined, { picking: true, pickedPosition: center })
+    const map = FakeMap.instances[0]
+    api.pickMapCenter()
+    expect(pick).not.toHaveBeenCalled()
+    map.fire('load')
+    map.getCenter.mockReturnValue({ lat: 14.55, lng: 481 })
+    api.pickMapCenter()
+    expect(pick).toHaveBeenCalledWith({ lat: 14.55, lng: 121 })
+    map.fire('click', { lngLat: { lat: 90, lng: 121 } })
+    map.fire('click', { lngLat: { lat: 14, lng: NaN } })
+    expect(pick).toHaveBeenCalledOnce()
+    app!.unmount()
+    app = undefined
+    map.fire('click', { lngLat: center })
+    expect(pick).toHaveBeenCalledOnce()
+    expect(FakeMarker.instances.every(marker => marker.remove.mock.calls.length === 1)).toBe(true)
+  })
+
+  it('does not pick locations in normal Explore mode', async () => {
+    const { api, pick } = await mount()
+    const map = FakeMap.instances[0]
+    map.fire('load')
+    api.pickMapCenter()
+    map.fire('click', { lngLat: center })
+    expect(pick).not.toHaveBeenCalled()
+    expect(root.querySelector('.taevago-map-picked-pin')).toBeNull()
   })
 })

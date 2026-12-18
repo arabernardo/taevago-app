@@ -28,16 +28,16 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function mount(initialStatus: 'loading' | 'ready' | 'error' = 'ready') {
+function mount(initialStatus: 'loading' | 'ready' | 'error' = 'ready', picking = false) {
   const status = ref(initialStatus)
   const warning = ref<string | null>(null)
   const recenter = vi.fn()
   const showList = vi.fn()
   const props = reactive({ center: { lat: 14.55, lng: 121.02 }, places: [], radiusM: 1000,
-    locationStatus: 'reported' as MapLocationStatus })
+    locationStatus: 'reported' as MapLocationStatus, picking })
   vi.mocked(useMap).mockReturnValue({
     status, warning, error: ref('Map unavailable'), clusterChoice: shallowRef<ClusterChoice | null>(null),
-    recenter, resize: vi.fn(), retry: vi.fn(async () => {}), closeCluster: vi.fn(), choosePlace: vi.fn(),
+    recenter, pickMapCenter: vi.fn(), resize: vi.fn(), retry: vi.fn(async () => {}), closeCluster: vi.fn(), choosePlace: vi.fn(),
   })
   app = createApp({ setup: () => () => h(MapView, { ...props, onShowList: showList }) })
   app.mount(root)
@@ -64,6 +64,18 @@ describe('Search area and recenter UI', () => {
     props.locationStatus = 'uncertain'
     await nextTick()
     expect(root.textContent).toContain('check GPS')
+  })
+
+  it('labels the contribution radius and provides a picker-specific cancel fallback', async () => {
+    const { status, showList } = mount('ready', true)
+    expect(root.querySelector('[aria-label="Choose restroom location"]')).not.toBeNull()
+    expect(root.textContent).toContain('contribution radius')
+    status.value = 'error'
+    await nextTick()
+    const cancel = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Cancel map picker'))
+    expect(cancel).toBeDefined()
+    cancel!.click()
+    expect(showList).toHaveBeenCalledOnce()
   })
 
   it('hides the recenter control when loading or failed and preserves list fallback', async () => {

@@ -1,8 +1,8 @@
 import {
-  CONFIRMATIONS_TO_GO_LIVE, DUPLICATE_RADIUS_M, MAX_CONTRIBUTE_DISTANCE_M, MAX_NEW_PLACES_PER_DAY, POINTS,
+  CONFIRMATIONS_TO_GO_LIVE, DUPLICATE_RADIUS_M, MAX_NEW_PLACES_PER_DAY, POINTS,
 } from '@/constants/rules'
 import { AppError } from '@/services/errors'
-import { haversineM } from '@/services/geo'
+import { assertContributionProximity } from '@/services/contributionPin'
 import { toPlaceView } from '@/services/placeView'
 import { featureVerdict } from '@/services/scoring'
 import { nameSimilarity } from '@/services/text'
@@ -12,8 +12,7 @@ import { ME, clone, delay, mockConfig, newId } from './config'
 import { getDb, saveDb } from './db'
 
 export function assertNear(user: LatLng, target: LatLng): void {
-  if (mockConfig.bypassProximity) return
-  if (haversineM(user, target) > MAX_CONTRIBUTE_DISTANCE_M) throw new AppError('TOO_FAR')
+  assertContributionProximity(user, target, mockConfig.bypassProximity)
 }
 
 /** A pending place goes live once enough different people confirmed it. */

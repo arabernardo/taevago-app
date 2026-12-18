@@ -5,6 +5,7 @@ import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
 import { LocationError } from '@/services/location'
 import type { LatLng } from '@/types'
+import { isGeographicCoordinate, type DuplicateResult } from '@/services/contributionPin'
 
 function requireOrigin(origin: LatLng | null): LatLng {
   if (!origin) throw new LocationError('unavailable', 'Get your current location first.')
@@ -67,12 +68,16 @@ export function useReviews(placeId: Ref<string>) {
   })
 }
 
-export function useDuplicateCheck(name: Ref<string>) {
-  const loc = useLocationStore()
+/** Always search near the proposed restroom, not near the contributor's GPS dot. */
+export function useDuplicateCheck(name: Readonly<Ref<string>>, pin: Readonly<Ref<LatLng | null>>) {
   return useQuery({
-    queryKey: computed(() => ['places', 'duplicates', loc.position, name.value] as const),
-    queryFn: ({ queryKey: [, , origin, placeName] }) => placeRepo.findPossibleDuplicates(requireOrigin(origin), placeName),
-    enabled: computed(() => !!loc.position && name.value.trim().length >= 3),
+    queryKey: computed(() => ['places', 'duplicates', pin.value, name.value.trim()] as const),
+    queryFn: async ({ queryKey: [, , origin, placeName] }): Promise<DuplicateResult> => {
+      if (!isGeographicCoordinate(origin)) throw new LocationError('unavailable', 'Choose a valid restroom location.')
+      const target = { ...origin }
+      return { pin: target, name: placeName, places: await placeRepo.findPossibleDuplicates(target, placeName) }
+    },
+    enabled: computed(() => isGeographicCoordinate(pin.value) && name.value.trim().length >= 3),
   })
 }
 

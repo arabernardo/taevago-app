@@ -14,6 +14,8 @@ export interface MapInput {
   radiusM: number
   selectedId?: string | null
   locationStatus?: MapLocationStatus
+  picking?: boolean
+  pickedPosition?: LatLng | null
 }
 
 export type MapRuntime = Pick<typeof import('maplibre-gl'), 'Map' | 'Marker' | 'NavigationControl'>
@@ -34,6 +36,7 @@ export function useMap(
   input: MapInput,
   select: (id: string) => void,
   loadRuntime: () => Promise<MapRuntime> = loadMapLibre,
+  pick: (point: LatLng) => void = () => {},
 ) {
   const status = ref<'loading' | 'ready' | 'error'>('loading')
   const error = ref<string | null>(null)
@@ -42,6 +45,7 @@ export function useMap(
   let map: LibreMap | null = null
   let runtime: MapRuntime | null = null
   let locationMarker: Marker | null = null
+  let pickedMarker: Marker | null = null
   let restroomMarkers: ReturnType<typeof createRestroomMarkers> | null = null
   let observer: ResizeObserver | null = null
   let timeout: ReturnType<typeof setTimeout> | undefined
@@ -64,6 +68,8 @@ export function useMap(
     restroomMarkers?.destroy()
     restroomMarkers = null
     clusterChoice.value = null
+    pickedMarker?.remove()
+    pickedMarker = null
     locationMarker?.remove()
     locationMarker = null
     const previous = map
@@ -80,7 +86,7 @@ export function useMap(
 
   function fail(message: string) {
     cleanup()
-    error.value = message
+    error.value = input.picking ? message.replace(/use the list view/gi, 'cancel and use GPS') : message
     status.value = 'error'
   }
 
@@ -150,6 +156,42 @@ export function useMap(
     dot.setAttribute('aria-label', MAP_LOCATION_LABELS[locationStatus])
   }
 
+  function syncPickedPosition() {
+    if (!map || !runtime || status.value !== 'ready' || !input.picking) return
+    const position = input.pickedPosition
+    if (!position || !isMapCoordinate(position)) {
+      pickedMarker?.remove()
+      pickedMarker = null
+      return
+    }
+    if (!pickedMarker) {
+      const icon = document.createElement('img')
+      icon.src = `${import.meta.env.BASE_URL}icons/icon-192.png`
+      icon.alt = 'Proposed restroom pin'
+      icon.setAttribute('aria-label', 'Proposed restroom pin')
+      icon.draggable = false
+      icon.className = 'taevago-map-picked-pin'
+      pickedMarker = new runtime.Marker({ element: icon, anchor: 'center' })
+        .setLngLat(mapCoordinates(position)).addTo(map)
+    } else {
+      pickedMarker.setLngLat(mapCoordinates(position))
+    }
+  }
+
+  function pickCoordinates(coordinates: LatLng) {
+    if (disposed || !map || status.value !== 'ready' || !input.picking) return
+    if (!Number.isFinite(coordinates.lng)) return
+    // A repeated world on the map can report longitude outside [-180, 180].
+    const lng = coordinates.lng >= -180 && coordinates.lng <= 180
+      ? coordinates.lng : ((coordinates.lng + 180) % 360 + 360) % 360 - 180
+    const point = { lat: coordinates.lat, lng }
+    if (isMapCoordinate(point)) pick(point)
+  }
+
+  function pickMapCenter() {
+    if (map && status.value === 'ready' && input.picking) pickCoordinates(map.getCenter())
+  }
+
   function recenter() {
     if (!map || status.value !== 'ready') return
     restroomMarkers?.clearChoice()
@@ -204,11 +246,18 @@ export function useMap(
           status.value = 'ready'
           addSearchRadius(created)
           syncLocation()
-          restroomMarkers = createRestroomMarkers(
-            created, libre.Marker, input, select,
-            choice => { clusterChoice.value = choice },
-            message => { warning.value = message },
-          )
+          if (input.picking) {
+            syncPickedPosition()
+            created.on('click', event => {
+              if (request === generation) pickCoordinates(event.lngLat)
+            })
+          } else {
+            restroomMarkers = createRestroomMarkers(
+              created, libre.Marker, input, select,
+              choice => { clusterChoice.value = choice },
+              message => { warning.value = message },
+            )
+          }
           resize()
         } catch {
           if (request === generation) fail('Could not prepare map overlays. Retry or use the list view.')
@@ -217,7 +266,9 @@ export function useMap(
       // Initial failure is bounded by the deadline. Partial tile failures do not
       // prevent marker/list use; fuller network/recovery behavior remains A5.7.
       created.on('error', () => {
-        if (request === generation) warning.value = 'Some map details may be unavailable. List view still works.'
+        if (request === generation) warning.value = input.picking
+          ? 'Some map details may be unavailable. You can cancel and use GPS instead.'
+          : 'Some map details may be unavailable. List view still works.'
       })
       created.on('webglcontextlost', () => {
         // Remove the renderer outside its own event dispatch.
@@ -251,6 +302,7 @@ export function useMap(
     },
     { flush: 'post' },
   )
+  watch(() => input.pickedPosition, syncPickedPosition, { flush: 'post' })
   watch(() => input.locationStatus, syncLocation, { flush: 'post' })
   watch(() => input.places, () => restroomMarkers?.updatePlaces(), { flush: 'post' })
   watch(() => input.selectedId, () => restroomMarkers?.updateSelection(), { flush: 'post' })
@@ -262,7 +314,7 @@ export function useMap(
   })
 
   return {
-    status, error, warning, clusterChoice, retry: start, resize, recenter,
+    status, error, warning, clusterChoice, retry: start, resize, recenter, pickMapCenter,
     closeCluster: () => restroomMarkers?.clearChoice(),
     choosePlace: (id: string) => restroomMarkers?.pick(id),
   }

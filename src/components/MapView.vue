@@ -1,11 +1,11 @@
 <template>
-  <section class="map" aria-label="Nearby restroom map">
+  <section class="map" :class="{ 'map-picker': picking }" :aria-label="picking ? 'Choose restroom location' : 'Nearby restroom map'">
     <div ref="container" class="map-canvas" />
 
     <template v-if="status === 'ready'">
       <div class="map-hud">
         <div class="map-hint">
-          <strong>{{ formatDistance(radiusM) }} search radius</strong>
+          <strong>{{ formatDistance(radiusM) }} {{ picking ? 'contribution radius' : 'search radius' }}</strong>
           <span>{{ MAP_LOCATION_LABELS[locationStatus ?? 'reported'] }}</span>
         </div>
         <button type="button" class="map-recenter" aria-label="Recenter map on reported location"
@@ -40,7 +40,7 @@
       <p v-else>{{ error }}</p>
       <div class="map-actions">
         <ion-button v-if="status === 'error'" size="small" @click="retry()">Retry map</ion-button>
-        <ion-button size="small" fill="outline" @click="emit('show-list')">Use list view</ion-button>
+        <ion-button size="small" fill="outline" @click="emit('show-list')">{{ picking ? 'Cancel map picker' : 'Use list view' }}</ion-button>
       </div>
     </div>
   </section>
@@ -57,11 +57,11 @@ import { formatDistance } from '@/services/geo'
 import type { LatLng, PlaceView } from '@/types'
 
 /** Keep the existing map inputs and selection event; add an optional list fallback. */
-const props = defineProps<{ center: LatLng; places: PlaceView[]; radiusM: number; selectedId?: string | null; locationStatus?: MapLocationStatus }>()
-const emit = defineEmits<{ select: [id: string]; 'show-list': [] }>()
+const props = defineProps<{ center: LatLng; places: PlaceView[]; radiusM: number; selectedId?: string | null; locationStatus?: MapLocationStatus; picking?: boolean; pickedPosition?: LatLng | null }>()
+const emit = defineEmits<{ select: [id: string]; pick: [position: LatLng]; 'show-list': [] }>()
 const container = ref<HTMLElement | null>(null)
-const { status, error, warning, clusterChoice, closeCluster, choosePlace, retry, resize, recenter } = useMap(container, props, id => emit('select', id))
-defineExpose({ resize })
+const { status, error, warning, clusterChoice, closeCluster, choosePlace, retry, resize, recenter, pickMapCenter } = useMap(container, props, id => emit('select', id), undefined, position => emit('pick', position))
+defineExpose({ resize, pickMapCenter, status })
 </script>
 
 <style scoped>
@@ -77,7 +77,13 @@ defineExpose({ resize })
   border: 1px solid #d5dee0;
   isolation: isolate;
 }
+.map-picker { height: clamp(240px, 45dvh, 380px); flex: none; margin: 0; }
 .map-canvas { position: absolute; inset: 0; }
+.map-canvas :deep(.taevago-map-picked-pin) {
+  width: 38px; height: 38px; border: 2px solid #fff; border-radius: 10px;
+  box-shadow: 0 0 0 2px #087d6d, 0 2px 6px rgba(0,0,0,.25);
+  z-index: 3; pointer-events: none;
+}
 .map-hud {
   position: absolute; top: 8px; left: 8px;
   z-index: 3; max-width: calc(100% - 72px);

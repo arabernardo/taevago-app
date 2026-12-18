@@ -47,6 +47,26 @@ describe('MockPlaceRepository', () => {
     expect(created.status).toBe('pending')
   })
 
+  it('stores the confirmed restroom pin separately from GPS and rejects a far pin even when marked as new', async () => {
+    const target = offsetMeters(MOCK_ORIGIN, 80, 0)
+    const input: NewPlaceInput = { name: 'New mapped CR', type: 'public', access: 'free', features: [],
+      location: target, notDuplicate: true }
+    const created = await places.create(input, MOCK_ORIGIN)
+    expect(created.location).toEqual(target)
+    expect(created.distanceM).toBeGreaterThan(70)
+    await expect(places.create({ ...input, location: offsetMeters(MOCK_ORIGIN, 200, 0) }, MOCK_ORIGIN))
+      .rejects.toMatchObject({ code: 'TOO_FAR' })
+  })
+
+  it('rejects invalid coordinates even with the development proximity bypass enabled', async () => {
+    mockConfig.bypassProximity = true
+    const input: NewPlaceInput = { name: 'Invalid CR', type: 'public', access: 'free', features: [],
+      location: { lat: NaN, lng: 121 }, notDuplicate: true }
+    await expect(places.create(input, MOCK_ORIGIN)).rejects.toMatchObject({ code: 'INVALID_LOCATION' })
+    await expect(places.create({ ...input, location: MOCK_ORIGIN }, { lat: 14, lng: 181 }))
+      .rejects.toMatchObject({ code: 'INVALID_LOCATION' })
+  })
+
   it('enforces the proximity rule when it is not bypassed', async () => {
     const far = offsetMeters(MOCK_ORIGIN, 1500, 0)
     await expect(places.confirm('p1', far)).rejects.toMatchObject({ code: 'TOO_FAR' })

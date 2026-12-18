@@ -7,15 +7,47 @@
 
     <ion-content class="ion-padding-bottom">
       <ion-card>
-        <ion-card-content class="loc">
-          <ion-icon :icon="locationOutline" />
-          <div class="grow">
-            <strong>Pin: your current location</strong>
-            <p class="muted" v-if="loc.position">{{ loc.position.lat.toFixed(5) }}, {{ loc.position.lng.toFixed(5) }}</p>
-            <p class="muted" v-if="loc.fix">{{ loc.fix.isMock ? 'Mock location' : 'Accuracy: about ' + Math.ceil(loc.fix.accuracyM) + ' m' }}</p>
-            <p class="muted" v-if="loc.contributionIssue">{{ loc.contributionIssue }}</p>
+        <ion-card-content>
+          <div class="loc">
+            <ion-icon :icon="locationOutline" />
+            <div class="grow">
+              <strong>{{ confirmed ? 'Pin: confirmed map location' : 'Pin: your current location' }}</strong>
+              <p class="muted" v-if="pin">{{ pin.lat.toFixed(5) }}, {{ pin.lng.toFixed(5) }}</p>
+              <p class="muted" v-if="pinDistance !== null">{{ pinDistance }} m from reported GPS</p>
+              <p v-if="settings.bypassProximity" class="muted" role="status">Development: proximity bypass is enabled.</p>
+              <p class="muted" v-if="loc.fix">{{ loc.fix.isMock ? 'Mock location' : 'GPS accuracy: about ' + Math.ceil(loc.fix.accuracyM) + ' m' }}</p>
+              <p class="muted" v-if="loc.contributionIssue" role="status">{{ loc.contributionIssue }}</p>
+              <p class="muted" v-else-if="pinIssue" role="status">{{ pinIssue }}</p>
+            </div>
+            <ion-button size="small" fill="outline" :disabled="loc.loading" @click="loc.refresh()">Refresh GPS</ion-button>
           </div>
-          <ion-button size="small" fill="outline" :disabled="loc.loading" @click="loc.refresh()">Refresh</ion-button>
+
+          <div class="pin-actions" v-if="!editing">
+            <ion-button fill="outline" :disabled="!canOpen || mutation.isPending.value" @click="open()">
+              {{ confirmed ? 'Change map pin' : 'Choose on map' }}
+            </ion-button>
+            <ion-button v-if="confirmed" fill="clear" :disabled="mutation.isPending.value" @click="useGps()">Use GPS location</ion-button>
+          </div>
+
+          <section v-if="editing" class="pin-picker" aria-label="Choose restroom location">
+            <p>Tap the restroom location on the map, or move the map and choose its center. Confirm when the pin is correct.</p>
+            <p class="muted">Choose a pin within {{ MAX_CONTRIBUTE_DISTANCE_M }} m of your reported GPS location.</p>
+            <MapView v-if="loc.position && isMapCoordinate(loc.position)" ref="pickerMap" picking
+              :center="loc.position" :location-status="mapLocationStatus" :places="[]"
+              :radius-m="MAX_CONTRIBUTE_DISTANCE_M" :picked-position="draft"
+              @pick="pick" @show-list="cancel()" />
+            <p v-if="draft" class="pin-coordinates" aria-live="polite">
+              Proposed pin: {{ draft.lat.toFixed(5) }}, {{ draft.lng.toFixed(5) }}
+              <span v-if="draftDistance !== null"> · {{ draftDistance }} m from GPS</span>
+            </p>
+            <p v-if="draftIssue" class="pin-issue" role="status">{{ draftIssue }}</p>
+            <div class="pin-actions">
+              <ion-button fill="outline" :disabled="pickerMap?.status !== 'ready'" @click="pickerMap?.pickMapCenter()">Use map center</ion-button>
+              <ion-button :disabled="pickerMap?.status !== 'ready' || !!draftIssue || !draft" @click="confirm()">Confirm pin</ion-button>
+              <ion-button fill="clear" @click="cancel()">Cancel</ion-button>
+              <ion-button fill="clear" @click="useGps()">Use GPS location</ion-button>
+            </div>
+          </section>
         </ion-card-content>
       </ion-card>
 
@@ -50,15 +82,22 @@
         <div class="pad"><FeatureChips :model-value="features ?? []" @update:model-value="features = $event" /></div>
 
         <!-- Duplicate check -->
-        <ion-card v-if="duplicates?.length" color="warning" class="dupes">
+        <div v-if="pin && normalizedName.length >= 3 && !duplicateReady" class="pad duplicate-status" role="status">
+          <template v-if="duplicateError && debouncedName === normalizedName">
+            <span>Could not check for duplicate restrooms.</span>
+            <ion-button size="small" fill="outline" @click="retryDuplicates()">Retry check</ion-button>
+          </template>
+          <span v-else>Checking for duplicate restrooms near your selected pin…</span>
+        </div>
+        <ion-card v-if="duplicates.length" color="warning" class="dupes">
           <ion-card-content>
             <strong>Is it one of these?</strong>
             <ion-list lines="none" class="dupe-list">
               <ion-item v-for="d in duplicates" :key="d.id" button :router-link="`/place/${d.id}`" color="warning">
-                <ion-label>{{ d.name }}<p>{{ formatDistance(d.distanceM) }} from you</p></ion-label>
+                <ion-label>{{ d.name }}<p>{{ Math.ceil(d.distanceM) }} m from selected pin</p></ion-label>
               </ion-item>
             </ion-list>
-            <ion-checkbox v-model="notDuplicate" label-placement="end">No, this is a new place</ion-checkbox>
+            <ion-checkbox v-model="notDuplicate" :disabled="!duplicateReady" label-placement="end">No, this is a new place</ion-checkbox>
           </ion-card-content>
         </ion-card>
 
@@ -80,7 +119,7 @@ import {
   IonButton, IonCard, IonCardContent, IonCheckbox, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonLabel,
   IonList, IonPage, IonSelect, IonSelectOption, IonSpinner, IonTitle, IonToolbar,
 } from '@ionic/vue'
-import { onIonViewWillEnter, useIonRouter } from '@ionic/vue'
+import { onIonViewWillEnter, onIonViewWillLeave, useIonRouter } from '@ionic/vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { locationOutline } from 'ionicons/icons'
@@ -88,13 +127,18 @@ import { useForm } from 'vee-validate'
 import { computed, ref, watch } from 'vue'
 import { z } from 'zod'
 import FeatureChips from '@/components/FeatureChips.vue'
+import MapView from '@/components/MapView.vue'
+import { isMapCoordinate, type MapLocationStatus } from '@/config/map'
+import { MAX_CONTRIBUTE_DISTANCE_M } from '@/constants/rules'
+import { useContributionPin } from '@/composables/useContributionPin'
+import { matchesDuplicateCheck, preparePlaceSubmission } from '@/services/contributionPin'
 import { useDuplicateCheck } from '@/composables/queries'
 import { useDebounced } from '@/composables/useDebounced'
 import { ACCESS_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
-import { errorMessage } from '@/services/errors'
-import { formatDistance } from '@/services/geo'
+import { AppError, errorMessage } from '@/services/errors'
 import { useLocationStore } from '@/stores/location'
+import { useSettingsStore } from '@/stores/settings'
 import { ACCESS_TYPES, FEATURE_KEYS, PLACE_TYPES } from '@/types'
 import { showToast } from '@/utils/toast'
 
@@ -121,27 +165,56 @@ const [locationHint] = defineField('locationHint')
 const [features] = defineField('features')
 
 const loc = useLocationStore()
+const settings = useSettingsStore()
+const pickerMap = ref<InstanceType<typeof MapView> | null>(null)
+const mapLocationStatus = computed<MapLocationStatus>(() =>
+  loc.fix?.isMock ? 'mock' : loc.contributionIssue ? 'uncertain' : 'reported',
+)
+const { confirmed, draft, editing, pin, pinIssue, draftIssue, pinDistance, draftDistance, canOpen,
+  open, pick, cancel, confirm, useGps } = useContributionPin(
+  computed(() => loc.position),
+  computed(() => loc.contributionIssue),
+  computed(() => settings.bypassProximity),
+)
 onIonViewWillEnter(() => loc.refresh())
+onIonViewWillLeave(cancel)
 const qc = useQueryClient()
 const router = useIonRouter()
 
 const notDuplicate = ref(false)
-// A duplicate answer belongs to the name and pin the user actually reviewed.
-watch(() => [name.value, loc.position?.lat, loc.position?.lng], () => { notDuplicate.value = false })
-const debouncedName = useDebounced(name as unknown as ReturnType<typeof ref<string>>, 400)
-const { data: duplicates } = useDuplicateCheck(debouncedName as never)
-const needsDupeAnswer = computed(() => !!duplicates.value?.length && !notDuplicate.value)
-const canSubmit = computed(() => meta.value.valid && !loc.contributionIssue && !needsDupeAnswer.value && !mutation.isPending.value)
+const normalizedName = computed(() => name.value?.trim() ?? '')
+const debouncedName = useDebounced(normalizedName, 400)
+const { data: duplicateData, isFetching: checkingDuplicates, isSuccess: duplicateSuccess,
+  isError: duplicateError, refetch: retryDuplicates } = useDuplicateCheck(debouncedName, pin)
+
+// A response and its acknowledgement must belong to the exact current name and pin.
+const matched = computed(() => matchesDuplicateCheck(duplicateData.value, pin.value, normalizedName.value))
+const duplicates = computed(() => matched.value ? duplicateData.value?.places ?? [] : [])
+const duplicateReady = computed(() => debouncedName.value === normalizedName.value &&
+  matched.value && duplicateSuccess.value && !checkingDuplicates.value)
+watch([normalizedName, () => pin.value?.lat, () => pin.value?.lng, duplicateData], () => {
+  notDuplicate.value = false
+}, { flush: 'sync' })
+const needsDupeAnswer = computed(() => duplicates.value.length > 0 && !notDuplicate.value)
+const canSubmit = computed(() => meta.value.valid && !editing.value && !pinIssue.value &&
+  duplicateReady.value && !needsDupeAnswer.value && !mutation.isPending.value)
 
 const mutation = useMutation({
   mutationFn: (v: z.infer<typeof schema>) => {
-    // Use the validated pin shown in the form; never silently move it on submission.
-    const position = loc.requireContributionPosition()
-    return placeRepo.create({ ...v, features: v.features, location: position, notDuplicate: notDuplicate.value }, position)
+    // Recheck the real clock/GPS and proximity at the write boundary; never pass
+    // the selected restroom coordinates as the user's physical GPS position.
+    const userPosition = loc.requireContributionPosition()
+    if (editing.value) throw new AppError('INVALID_LOCATION')
+    const { input, userLocation } = preparePlaceSubmission(
+      v, userPosition, pin.value, duplicateData.value, duplicateReady.value,
+      notDuplicate.value, settings.bypassProximity,
+    )
+    return placeRepo.create(input, userLocation)
   },
   onSuccess: async (place) => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['places'] }), qc.invalidateQueries({ queryKey: ['me'] })])
     resetForm()
+    useGps()
     notDuplicate.value = false
     showToast("Thanks, you're a Tae Hero! 🚽 +20 points", 'success')
     router.push(`/place/${place.id}`)
@@ -162,6 +235,13 @@ const onSubmit = handleSubmit((values) => {
 .grow p { margin: 2px 0 0; font-size: 0.8rem; }
 .pad { padding: 0 16px; }
 .small { font-size: 0.8rem; }
+.pin-picker { margin-top: 14px; }
+.pin-picker p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.pin-picker .pin-coordinates { margin: 8px 0; font-size: 0.8rem; }
+.pin-picker .pin-issue { color: var(--ion-color-danger-shade); font-size: 0.85rem; }
+.pin-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center; }
+.pin-actions ion-button, .loc ion-button, .duplicate-status ion-button { min-height: 44px; margin: 0; }
+.duplicate-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.85rem; }
 .dupes { margin: 12px 16px; }
 .dupe-list { background: transparent; }
 </style>

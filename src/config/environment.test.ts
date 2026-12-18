@@ -102,6 +102,8 @@ describe('environment safeguards', () => {
     expect(gps).toHaveBeenCalledOnce()
     const { assertNear } = await import('@/repositories/mock/MockPlaceRepository')
     expect(() => assertNear({ lat: 14.6, lng: 121.1 }, MOCK_ORIGIN)).toThrow()
+    const { assertContributionProximity } = await import('@/services/contributionPin')
+    expect(() => assertContributionProximity({ lat: 14.6, lng: 121.1 }, MOCK_ORIGIN, true)).toThrow()
   })
 
   it.each(['development', 'demo'] as const)('isolates stored data and guards reset in %s', async (mode) => {

@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, ref, type App } from 'vue'
 import { createPinia, disposePinia, type Pinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import { useEmergencyCandidates, usePlace } from './queries'
+import { useDuplicateCheck, useEmergencyCandidates, usePlace } from './queries'
 import { useLocationStore } from '@/stores/location'
 import { useSettingsStore } from '@/stores/settings'
 import { mockConfig } from '@/repositories/mock/config'
 import { resetDb } from '@/repositories/mock/db'
 import { placeRepo } from '@/repositories'
+import { matchesDuplicateCheck } from '@/services/contributionPin'
+import type { PlaceView } from '@/types'
 
 const gps = vi.hoisted(() => vi.fn())
 vi.mock('@capacitor/geolocation', () => ({ Geolocation: { getCurrentPosition: gps } }))
@@ -77,5 +79,44 @@ describe('GPS-aware queries', () => {
     await vi.waitFor(() => expect(emergency.isSuccess.value).toBe(true))
     expect(read).toHaveBeenCalledTimes(1)
     expect(read.mock.calls[0][0].origin).toEqual({ lat: 14.5547, lng: 121.0244 })
+  })
+})
+
+describe('Duplicate queries for the selected restroom', () => {
+  it('uses the confirmed pin, not GPS, and ties the returned result to the exact name and pin', async () => {
+    const read = vi.spyOn(placeRepo, 'findPossibleDuplicates').mockResolvedValue([])
+    const pin = ref({ lat: 14.555, lng: 121.024 })
+    const name = ref('  New restroom  ')
+    const query = mountQueries(() => useDuplicateCheck(name, pin))
+    await vi.waitFor(() => expect(query.isSuccess.value).toBe(true))
+    expect(read).toHaveBeenLastCalledWith(pin.value, 'New restroom')
+    expect(matchesDuplicateCheck(query.data.value, pin.value, name.value)).toBe(true)
+    const original = query.data.value
+    const other = { lat: 14.556, lng: 121.024 }
+    pin.value = other
+    expect(matchesDuplicateCheck(original, other, name.value)).toBe(false)
+    await vi.waitFor(() => expect(query.data.value?.pin).toEqual(other))
+    expect(read).toHaveBeenLastCalledWith(other, 'New restroom')
+    name.value = 'Other restroom'
+    expect(matchesDuplicateCheck(query.data.value, other, name.value)).toBe(false)
+    await vi.waitFor(() => expect(query.data.value?.name).toBe('Other restroom'))
+    expect(read).toHaveBeenLastCalledWith(other, 'Other restroom')
+  })
+
+  it('does not use a late result from a previous pin after the user confirms another pin', async () => {
+    let resolveOld!: (places: PlaceView[]) => void
+    const read = vi.spyOn(placeRepo, 'findPossibleDuplicates')
+      .mockImplementationOnce(() => new Promise(yes => { resolveOld = yes }))
+      .mockResolvedValue([])
+    const pin = ref({ lat: 14.555, lng: 121.024 })
+    const name = ref('New restroom')
+    const query = mountQueries(() => useDuplicateCheck(name, pin))
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+    pin.value = { lat: 14.556, lng: 121.025 }
+    await vi.waitFor(() => expect(query.data.value?.pin).toEqual(pin.value))
+    resolveOld([])
+    await Promise.resolve()
+    expect(query.data.value?.pin).toEqual(pin.value)
+    expect(matchesDuplicateCheck(query.data.value, pin.value, name.value)).toBe(true)
   })
 })

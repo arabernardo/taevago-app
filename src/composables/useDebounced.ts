@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
 
 export function useDebounced<T>(source: Ref<T>, ms = 350): Ref<T> {
   const out = ref(source.value) as Ref<T>
@@ -7,5 +7,6 @@ export function useDebounced<T>(source: Ref<T>, ms = 350): Ref<T> {
     clearTimeout(timer)
     timer = setTimeout(() => (out.value = v), ms)
   })
+  onScopeDispose(() => clearTimeout(timer))
   return out
 }

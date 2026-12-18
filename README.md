@@ -22,7 +22,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
 
-## Street map (A5.2–A5.4)
+## Street map (A5.2–A5.5)
 
 - Use Node.js 22 or newer for the locked MapLibre dependencies, then run `npm ci`.
 - MapLibre GL JS 6.22.0 is pinned; the default OpenFreeMap Liberty style is
@@ -47,8 +47,15 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
   radius (300 m, 500 m, 1 km or 2 km), not a walking route or GPS accuracy.
   The location dot/label distinguish reported, mock and uncertain locations.
   Tap the recenter button to restore the entire current search area without
-  requesting GPS again or resetting filters. Map picker (A5.5) and full failure
-  handling (A5.7) remain planned.
+  requesting GPS again or resetting filters.
+- Add CR defaults to the current GPS location; choose a map pin by tapping or
+  using the map center, then confirm it. The proposed restroom must be within
+  150 m of valid, fresh GPS (50 m or better accuracy); the existing development
+  bypass never works in a release. The selected restroom coordinates and GPS
+  coordinates are kept separate. Duplicate checking follows the confirmed pin
+  and name. Cancel or use GPS instead if the map is unavailable; GPS refresh
+  does not move a confirmed manual pin. Full map failure handling (A5.7)
+  remains planned.
 - Pan/pinch/zoom use the map itself. Refresh location/places from the Map toolbar;
   pull-to-refresh remains on List to avoid conflicting with map gestures. A
   loading/error state offers List view without requiring the map renderer.

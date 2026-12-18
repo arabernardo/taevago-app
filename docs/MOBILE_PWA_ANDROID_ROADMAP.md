@@ -13,7 +13,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1–A5.4 implemented; automated verification passed (85/85); manual acceptance deferred |
+| A5 — GPS and real maps | A5.1–A5.5 implemented; automated verification passed (104/104); manual acceptance deferred |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
@@ -253,9 +253,17 @@ Files: src/components/MapView.vue, src/composables/useMap.ts, src/composables/re
 
 Files: src/config/map.ts, src/services/geo.ts, src/composables/useMap.ts, src/components/MapView.vue, src/views/ExplorePage.vue, src/config/map.test.ts, src/composables/useMap.test.ts, src/components/MapView.test.ts, README.md. No new packages, GPS polling, native permission, API key, or separate map service. The existing src/stores/location.ts already supplies the position and quality status, so it does not need changes.
 
-### A5.5. Map-based Add CR location picker
-- [ ] Allow selecting and confirming coordinates on the map.
-- Files: src/views/AddPlacePage.vue, src/components/MapView.vue.
+### A5.5. Map-based Add CR location picker (implemented; manual acceptance deferred)
+
+- [x] Keep GPS as the default/fallback; open an inline map picker only when the user chooses to edit a pin. Show the reported GPS dot, the proposed restroom pin and the existing 150 m contribution boundary. Tap the map (or pan/keyboard-navigate and use map center), then explicitly confirm, cancel or use GPS instead.
+- [x] Keep an unconfirmed draft separate from the submitted pin, preserve form fields and close the picker on navigation. Map loading/graphics failure offers retry/cancel; the GPS-only form remains available without map tiles.
+- [x] Show pin coordinates and distance from GPS. Confirm and Submit require valid coordinates, a fresh GPS sample (under 60 seconds, accuracy 50 m or better), and a target within 150 m unless the existing development-only proximity bypass is enabled. GPS refresh never silently moves a confirmed map pin; revalidate against the latest fix.
+- [x] Send the confirmed restroom location as input.location and the actual validated GPS separately as userLocation. Recheck proximity at the action boundary and in the mock repository; invalid coordinates cannot bypass validation. Keep the existing server-side proximity requirement for the future production repository.
+- [x] Search for duplicate restrooms around the confirmed pin, not GPS; associate each result with the exact trimmed name and pin, block Submit while checking or on failure, and reset acknowledgement on changed inputs/results. Preserve the existing repository duplicate rule, retry, rate limits, points and pending status.
+- [x] Typecheck, production build and 104/104 automated tests (85 previous + 6 pin-state + 3 map picker lifecycle + 1 MapView UI + 2 duplicate query + 2 repository + 4 submission boundary + 1 Add CR page interaction test); tighten existing release-bypass assertions.
+- [ ] Consolidated manual acceptance: verify default GPS-only submission, tap/map-center picking, confirm/cancel/use-GPS, coordinate and distance display, accurate and stale/denied/poor GPS, outside-150 m rejection and development-only bypass, GPS refresh after pin confirmation, check/retry duplicates at the selected pin, acknowledgement reset on name/location changes, successful saved coordinates, existing form/points/demo notice, no tile/graphics fallback, 44px touch targets, portrait and landscape scrolling, Explore clustering regression, and Android/WebView behavior.
+
+Files: src/views/AddPlacePage.vue, src/views/AddPlacePage.test.ts, src/components/MapView.vue, src/components/MapView.test.ts, src/composables/useMap.ts, src/composables/useMap.test.ts, src/composables/useContributionPin.ts, src/composables/useContributionPin.test.ts, src/composables/queries.ts, src/composables/queries.test.ts, src/composables/useDebounced.ts, src/services/contributionPin.ts, src/services/contributionPin.test.ts, src/services/errors.ts, src/repositories/mock/MockPlaceRepository.ts, src/repositories/mock/repositories.test.ts, src/config/environment.test.ts, README.md. No additional packages, map providers, native permissions or GPS polling. Real restroom data and server-side enforcement still belong to Phase D.
 
 ### A5.6. External walking directions
 - [ ] Open Google Maps directions URL with destination coordinates and travelmode=walking; no paid routing API needed for link-based navigation.
