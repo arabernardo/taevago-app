@@ -12,8 +12,8 @@ The original audit below is retained as historical context; the roadmap reflects
 | A1 — Baseline | Completed |
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
-| A4 — Environment settings | Implemented; automated verification passed; user/browser acceptance pending |
-| A5 — GPS and real maps | Pending; expanded scope |
+| A4 — Environment settings | Completed (30/30 user acceptance checks) |
+| A5 — GPS and real maps | A5.1 implemented; automated verification passed; user/browser acceptance pending |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | Pending |
@@ -144,7 +144,7 @@ No major desktop-only interface, Windows filesystem dependency or hardcoded back
 - [x] A3.5 — Persistent emergency footer: src/views/ExplorePage.vue.
 - [x] User confirmed all A3 and A3.1.1 acceptance tests passed.
 
-### A4. Separate development, demo and production
+### A4. Separate development, demo and production (completed)
 
 - [x] A4.1 — Review existing environment, mock data, GPS, persisted settings and developer tools.
 - [x] A4.2 — Commit public-only .env.development and .env.production; document .env.example; ignore local override files.
@@ -153,7 +153,7 @@ No major desktop-only interface, Windows filesystem dependency or hardcoded back
 - [x] A4.5 — Ignore saved fake GPS/proximity settings outside development; independently guard location and mock bypass: src/stores/settings.ts, src/services/location.ts, src/repositories/mock/config.ts.
 - [x] A4.6 — Keep mock data explicit, isolate demo storage, label main screens and reject unsupported sources: src/repositories/index.ts, src/repositories/mock/db.ts, src/components/DemoNotice.vue, five main view files.
 - [x] A4.7 — Automated verification: npm run typecheck, npm test (25/25, including nine A4 tests), npm run build; three intentionally invalid release builds rejected.
-- [ ] A4.7 — User/browser acceptance (checklist below).
+- [x] A4.7 — User/browser acceptance: all 30 reported checks passed (configuration 3, tools 7, GPS/settings 4, data/labels 7, regression 9).
 
 | Feature | Local development | Demo release (web/PWA/Capacitor) |
 |---|---|---|
@@ -166,25 +166,43 @@ No major desktop-only interface, Windows filesystem dependency or hardcoded back
 | Restroom data | Local mock, taevago.mock.v1 | Labeled local sample data, taevago.demo.v1 |
 | Real production | Not implemented | Blocked until Phase D |
 
-An environment variable is a build setting. Only public settings belong in VITE_ variables. Real production (VITE_APP_MODE=production) and the unimplemented Supabase source fail with a clear configuration error. Demo builds request real foreground GPS but the sample restroom data is not suitable for real navigation. The actual GPS permission and fresh-location improvements remain A5.1.
+An environment variable is a build setting. Only public settings belong in VITE_ variables. Real production (VITE_APP_MODE=production) and the unimplemented Supabase source fail with a clear configuration error. Demo builds request real foreground GPS but the sample restroom data is not suitable for real navigation. A5.1 below implements GPS permission and fresh-location improvements.
 
 #### A4 acceptance
-- [ ] Development: phone frame and all three developer tools still available; fake GPS and bypass default on in a fresh profile.
-- [ ] Development: toggling GPS requests real location; disabling bypass enforces the 150 m rule; preferences persist after reload.
-- [ ] Development: reset affects only the development mock database.
-- [ ] Release preview: main screens show sample-data warning; Profile has no developer tools or reset; desktop phone frame does not appear.
-- [ ] Release preview: saved development flags do not enable fake GPS or bypass; real location (or a permission error) is shown.
-- [ ] Release preview: demo and development data remain separate, and mock results are never presented as verified locations.
-- [ ] Regression: map/list layout, emergency footer, tabs, filters, rating, reports, Add CR and portrait/landscape remain usable.
-- [ ] Confirm TypeScript/tests/build locally and push no unrelated changes.
+- [x] Development: phone frame and all three developer tools still available; fake GPS and bypass default on in a fresh profile.
+- [x] Development: toggling GPS requests real location; disabling bypass enforces the 150 m rule; preferences persist after reload.
+- [x] Development: reset affects only the development mock database.
+- [x] Release preview: main screens show sample-data warning; Profile has no developer tools or reset; desktop phone frame does not appear.
+- [x] Release preview: saved development flags do not enable fake GPS or bypass; real location (or a permission error) is shown.
+- [x] Release preview: demo and development data remain separate, and mock results are never presented as verified locations.
+- [x] Regression: map/list layout, emergency footer, tabs, filters, rating, reports, Add CR and portrait/landscape remain usable.
+- [x] Confirm TypeScript/tests/build locally and push no unrelated changes.
 
-Files and tests are described in README.md. No new dependencies. A5.1 begins once A4 is accepted.
+Files and tests are described in README.md. No new dependencies. A4 accepted based on user-reported verification; A5.1 is now in acceptance testing.
 
-### A5.1. Improve GPS (0.5–1 day)
-- [ ] Handle permissions, accuracy and errors: src/services/location.ts.
-- [ ] Track freshness: src/stores/location.ts, src/types/index.ts.
-- [ ] Improve startup and refresh: src/App.vue, src/views/EmergencyPage.vue, src/views/AddPlacePage.vue.
-- [ ] Guard reviews and confirmations: src/components/RateModal.vue, src/views/PlaceDetailPage.vue.
+### A5.1. Improve GPS (implemented; user acceptance pending)
+- [x] Handle permission denial, disabled location, timeouts, invalid/unavailable fixes and retries: src/services/location.ts, src/services/errors.ts.
+- [x] Track device timestamp and reported accuracy; reject stale/poor fixes for GPS-dependent actions; deduplicate requests and ignore outdated mock/real responses: src/stores/location.ts, src/types/index.ts.
+- [x] Refresh on startup, browser visibility return, restored navigation, emergency entry and Add CR entry; expose retry and warnings: src/App.vue, src/views/EmergencyPage.vue, src/views/AddPlacePage.vue, src/views/ExplorePage.vue, src/components/LocationNotice.vue.
+- [x] Guard new place, review and confirmation submissions; retain GPS-independent details, reviews and reports: src/views/AddPlacePage.vue, src/components/RateModal.vue, src/views/PlaceDetailPage.vue, src/composables/queries.ts, src/repositories/types.ts, src/repositories/mock/MockPlaceRepository.ts, src/services/placeView.ts.
+- [x] Automated verification: 49/49 tests (25 existing, 21 GPS service/store, 2 query integration, 1 GPS-independent detail); TypeScript and production build passed.
+- [ ] User/browser acceptance (below). Native permission/resume behavior must also be tested in Phase C; no native lifecycle dependency added here.
+
+Initial policy (tunable after device tests): a fix expires at 60 seconds. Emergency search needs reported accuracy of 150 m or better; adding, reviewing and confirming need 50 m or better. The existing 150 m proximity rule remains separate. Accuracy is the device's uncertainty estimate, not proof of presence. Explore may still show nearby results for a stale/coarse fix with a warning; emergency search has no stale or mock fallback in demo. Detail links, viewing reviews and reporting work without GPS; distances are then unavailable. Manual map location picking remains A5.5. A 15-second application timeout bounds the foreground wait, including on Capacitor 6 Android (which ignores the native single-fix timeout). A late result cannot overwrite a newer result. A2/A3 layout, A4 demo restrictions and sample-data warnings remain unchanged.
+
+#### A5.1 acceptance
+- [ ] Development: default mock GPS loads sample places, toggle to real GPS works and switching back restores mock data location.
+- [ ] Browser permission denied shows an actionable error; allow access and retry recovers.
+- [ ] Simulated precise GPS (e.g. 20 m) retrieves nearby sample places around Makati.
+- [ ] Simulated coarse GPS (e.g. 100 m) allows emergency search but blocks location-dependent contributions.
+- [ ] Simulated very coarse GPS (e.g. 300 m) blocks emergency search with a retry message and warns in Explore.
+- [ ] After 60 seconds without refreshing, stale-location message appears; refresh restores valid actions.
+- [ ] Returning to the browser tab triggers a new location request; emergency/Add CR entry refreshes location.
+- [ ] Add CR shows coordinates/accuracy or mock label, disables Submit for missing/stale/inaccurate location and accepts a valid fresh pin.
+- [ ] Rating and confirmation block bad GPS, show refresh/retry and accept valid fresh GPS; existing proximity limit still applies when bypass is off.
+- [ ] With permission denied, direct detail link, reviews and report continue working; distance is unavailable. GPS refresh does not discard a rating/report draft.
+- [ ] Development vs release settings, demo warning, map/list, filters, modal validation, portrait/landscape and emergency footer still work.
+- [ ] Typecheck, 49 automated tests and production build pass locally.
 
 ### A5.2. Real map integration — MapLibre GL JS + OpenFreeMap
 

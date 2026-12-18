@@ -18,7 +18,7 @@
       <template v-else>
         <div class="hero">
           <h1>{{ place.name }}</h1>
-          <p class="muted">{{ PLACE_TYPE_LABEL[place.type] }} · {{ formatDistance(place.distanceM) }} · {{ walkingMinutes(place.distanceM) }} min walk</p>
+          <p class="muted">{{ PLACE_TYPE_LABEL[place.type] }}<template v-if="distanceM !== null"> · {{ formatDistance(distanceM) }} · {{ walkingMinutes(distanceM) }} min walk</template><template v-else> · Distance unavailable</template></p>
           <div class="score-row">
             <template v-if="hasEnoughRatings(place.ratingCount)">
               <StarRating :model-value="place.score" readonly :size="22" />
@@ -63,8 +63,9 @@
         <ion-card class="confirm">
           <ion-card-content>
             <strong>Still here?</strong>
+            <LocationNotice :message="loc.contributionIssue" />
             <div class="confirm-btns">
-              <ion-button size="small" fill="outline" :disabled="confirm.isPending.value" @click="confirm.mutate()">👍 Yes, still here</ion-button>
+              <ion-button size="small" fill="outline" :disabled="!!loc.contributionIssue || confirm.isPending.value" @click="confirm.mutate()">👍 Yes, still here</ion-button>
               <ion-button size="small" fill="outline" color="danger" @click="openReport('closed')">🚫 It's closed</ion-button>
             </div>
           </ion-card-content>
@@ -99,19 +100,20 @@
 import DemoNotice from '@/components/DemoNotice.vue'
 import {
   IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon,
-  IonItem, IonLabel, IonList, IonPage, IonSpinner, IonTitle, IonToolbar,
+  IonItem, IonLabel, IonList, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter,
 } from '@ionic/vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { checkmarkDoneOutline, flagOutline, locationOutline, navigateOutline, starOutline, timeOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import RateModal from '@/components/RateModal.vue'
+import LocationNotice from '@/components/LocationNotice.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import StarRating from '@/components/StarRating.vue'
 import { usePlace, useReviews } from '@/composables/queries'
 import { ACCESS_LABEL, FEATURE_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
 import { errorMessage } from '@/services/errors'
-import { directionsUrl, formatDistance, walkingMinutes } from '@/services/geo'
+import { directionsUrl, formatDistance, haversineM, walkingMinutes } from '@/services/geo'
 import { featureVerdict, hasEnoughRatings } from '@/services/scoring'
 import { formatHours, timeAgo } from '@/services/time'
 import { useLocationStore } from '@/stores/location'
@@ -121,9 +123,12 @@ import { showToast } from '@/utils/toast'
 const props = defineProps<{ id: string }>()
 const idRef = computed(() => props.id)
 const loc = useLocationStore()
+onIonViewWillEnter(() => loc.ensure())
 const qc = useQueryClient()
 const { data: place, isLoading, isError } = usePlace(idRef)
 const { data: reviews } = useReviews(idRef)
+const distanceM = computed(() => place.value && loc.position && !loc.emergencyIssue
+  ? Math.round(haversineM(loc.position, place.value.location)) : null)
 
 const rateOpen = ref(false)
 const reportOpen = ref(false)
@@ -152,7 +157,11 @@ function navigate() {
 }
 
 const confirm = useMutation({
-  mutationFn: () => placeRepo.confirm(props.id, loc.position!),
+  mutationFn: async () => {
+    const id = props.id
+    await loc.refresh()
+    return placeRepo.confirm(id, loc.requireContributionPosition())
+  },
   onSuccess: async () => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['places'] }), qc.invalidateQueries({ queryKey: ['me'] })])
     showToast('Thanks for confirming! +3 points', 'success')

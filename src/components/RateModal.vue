@@ -5,12 +5,13 @@
         <ion-buttons slot="start"><ion-button @click="emit('close')">Cancel</ion-button></ion-buttons>
         <ion-title>Rate this CR</ion-title>
         <ion-buttons slot="end">
-          <ion-button strong :disabled="stars === 0 || mutation.isPending.value" @click="mutation.mutate()">Submit</ion-button>
+          <ion-button strong :disabled="stars === 0 || !!loc.contributionIssue || mutation.isPending.value" @click="mutation.mutate()">Submit</ion-button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
     <ion-content class="ion-padding">
       <h2 class="name">{{ place.name }}</h2>
+      <LocationNotice :message="loc.contributionIssue" />
 
       <p class="section-title" style="margin-left: 0">How clean was it?</p>
       <div class="center"><StarRating v-model="stars" :size="42" /></div>
@@ -33,12 +34,13 @@ import { ref, watch } from 'vue'
 import { reviewRepo } from '@/repositories'
 import { errorMessage } from '@/services/errors'
 import { useLocationStore } from '@/stores/location'
-import type { FeatureKey, PlaceView } from '@/types'
+import type { FeatureKey, PlaceDetailView } from '@/types'
+import LocationNotice from './LocationNotice.vue'
 import { showToast } from '@/utils/toast'
 import FeatureChips from './FeatureChips.vue'
 import StarRating from './StarRating.vue'
 
-const props = defineProps<{ open: boolean; place: PlaceView }>()
+const props = defineProps<{ open: boolean; place: PlaceDetailView }>()
 const emit = defineEmits<{ close: [] }>()
 
 const loc = useLocationStore()
@@ -52,20 +54,24 @@ watch(() => props.open, (v) => {
     stars.value = 0
     selected.value = []
     comment.value = ''
+    void loc.refresh()
   }
 })
 
 const mutation = useMutation({
-  mutationFn: () =>
-    reviewRepo.create(
-      {
-        placeId: props.place.id,
-        stars: stars.value,
-        comment: comment.value,
-        featureVotes: Object.fromEntries(selected.value.map((k) => [k, true])),
-      },
-      loc.position!,
-    ),
+  mutationFn: async () => {
+    const input = {
+      placeId: props.place.id,
+      stars: stars.value,
+      comment: comment.value,
+      featureVotes: Object.fromEntries(selected.value.map((k) => [k, true])),
+    }
+    await loc.refresh()
+    return reviewRepo.create(
+      input,
+      loc.requireContributionPosition(),
+    )
+  },
   onSuccess: async () => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['places'] }), qc.invalidateQueries({ queryKey: ['reviews'] }), qc.invalidateQueries({ queryKey: ['me'] })])
     emit('close')

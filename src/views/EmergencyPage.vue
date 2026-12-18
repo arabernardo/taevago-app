@@ -9,15 +9,25 @@
     </ion-header>
 
     <ion-content class="ion-padding">
-      <div v-if="loc.error" class="empty-state">
-        <span class="big">📍</span>
-        <p>{{ loc.error }}</p>
-        <ion-button @click="loc.refresh()">Try again</ion-button>
+      <div v-if="loc.loading" class="empty-state">
+        <ion-spinner name="crescent" />
+        <p>Refreshing your location...</p>
       </div>
 
-      <div v-else-if="!loc.position || isLoading" class="empty-state">
+      <div v-else-if="loc.emergencyIssue" class="empty-state">
+        <span class="big">📍</span>
+        <p>{{ loc.emergencyIssue }}</p>
+        <ion-button @click="refreshCandidates()">Try again</ion-button>
+      </div>
+
+      <div v-else-if="isLoading || isFetching" class="empty-state">
         <ion-spinner name="crescent" />
         <p>Finding the nearest open CR...</p>
+      </div>
+
+      <div v-else-if="isError" class="empty-state">
+        <p>Could not load nearby places.</p>
+        <ion-button @click="refreshCandidates()">Try again</ion-button>
       </div>
 
       <div v-else-if="!current" class="empty-state">
@@ -55,7 +65,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
-import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar } from '@ionic/vue'
+import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue'
 import { navigateOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import { useEmergencyCandidates } from '@/composables/queries'
@@ -66,7 +76,12 @@ import { confirmedFeatures, hasEnoughRatings } from '@/services/scoring'
 import { useLocationStore } from '@/stores/location'
 
 const loc = useLocationStore()
-const { data, isLoading } = useEmergencyCandidates()
+const { data, isLoading, isFetching, isError, refetch } = useEmergencyCandidates()
+async function refreshCandidates() {
+  await loc.refresh()
+  if (!loc.emergencyIssue) await refetch()
+}
+onIonViewWillEnter(refreshCandidates)
 const ranked = computed(() => rankForEmergency(data.value ?? []))
 const index = ref(0)
 watch(ranked, () => (index.value = 0))
@@ -75,7 +90,12 @@ const accessText = computed(() =>
   current.value?.access === 'paid' && current.value.pricePhp ? `Paid ₱${current.value.pricePhp}` : current.value ? ACCESS_LABEL[current.value.access] : '',
 )
 function go() {
-  if (current.value) window.open(directionsUrl(current.value.location), '_system')
+  try {
+    loc.requireEmergencyPosition()
+    if (current.value) window.open(directionsUrl(current.value.location), '_system')
+  } catch {
+    void refreshCandidates()
+  }
 }
 </script>
 

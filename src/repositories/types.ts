@@ -1,5 +1,5 @@
 import type {
-  LatLng, NearbyQuery, NewPlaceInput, NewReportInput, NewReviewInput, PlaceView, Profile, Report, Review,
+  LatLng, NearbyQuery, NewPlaceInput, NewReportInput, NewReviewInput, PlaceDetailView, PlaceView, Profile, Report, Review,
 } from '@/types'
 
 /**
@@ -9,7 +9,7 @@ import type {
  */
 export interface PlaceRepository {
   getNearby(query: NearbyQuery): Promise<PlaceView[]>
-  getById(id: string, origin: LatLng): Promise<PlaceView>
+  getById(id: string, origin: LatLng | null): Promise<PlaceDetailView>
   findPossibleDuplicates(location: LatLng, name: string): Promise<PlaceView[]>
   create(input: NewPlaceInput, userLocation: LatLng): Promise<PlaceView>
   /** "Yes, still here" one-tap confirmation */

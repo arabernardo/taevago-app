@@ -49,6 +49,24 @@ demo data uses `taevago.demo.v1`. Saved development preferences are ignored in d
 The app rejects development mode in release builds and rejects unsupported data sources
 at build time rather than silently falling back to mock production data.
 
+## Location reliability (A5.1)
+
+Taevago requests foreground location only, with a 15-second application wait limit.
+A fix includes coordinates, the device's timestamp, reported accuracy in metres and
+whether it is a development mock. A location is fresh for 60 seconds. Emergency
+search needs accuracy of 150 m or better; Add CR, ratings and confirmations need
+50 m or better. These are initial thresholds, separate from the existing 150 m
+proximity rule. Refresh location if a fix expires or is too coarse. The location
+signalling comes from the device and is not proof of presence.
+
+The app refreshes on startup, returning to a visible browser tab, restoring a
+cached page, and entering Emergency/Add CR. Rating and confirmation recheck
+location when they submit. Details and reports remain available without GPS
+(distance is shown as unavailable), and Explore warns about stale/coarse fixes.
+No location tracking runs in the background. Native Android lifecycle/permissions
+must still be verified in Phase C. Production preview requests real GPS; test in
+a secure context (HTTPS or localhost). The mock data is not real navigation data.
+
 ## Dev tools (Profile tab, development only)
 - Use mock location (Makati): on by default so mock places are always around you.
 - Skip the 150 m rule: on by default. Turn it off to see the "too far" error.

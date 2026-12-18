@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveEnvironment } from './environmentPolicy'
 
 const gps = vi.hoisted(() => vi.fn(async () => ({
-  coords: { latitude: 14.6, longitude: 121.1 },
+  coords: { latitude: 14.6, longitude: 121.1, accuracy: 12 },
+  timestamp: Date.now(),
 })))
 vi.mock('@capacitor/geolocation', () => ({ Geolocation: { getCurrentPosition: gps } }))
 
@@ -62,7 +63,7 @@ describe('environment safeguards', () => {
     const { nextTick } = await import('vue')
     expect(store.useMockLocation).toBe(true)
     expect(store.bypassProximity).toBe(true)
-    expect(await getCurrentPosition(store.useMockLocation)).toEqual(MOCK_ORIGIN)
+    expect(await getCurrentPosition(store.useMockLocation)).toMatchObject({ position: MOCK_ORIGIN, accuracyM: 0, isMock: true })
     expect(gps).not.toHaveBeenCalled()
 
     store.useMockLocation = false
@@ -71,7 +72,7 @@ describe('environment safeguards', () => {
     await nextTick()
     expect(localStorage.getItem('taevago.useMockLocation')).toBe('false')
     expect(localStorage.getItem('taevago.bypassProximity')).toBe('false')
-    expect(await getCurrentPosition(store.useMockLocation)).toEqual({ lat: 14.6, lng: 121.1 })
+    expect(await getCurrentPosition(store.useMockLocation)).toMatchObject({ position: { lat: 14.6, lng: 121.1 }, accuracyM: 12, isMock: false })
     expect(gps).toHaveBeenCalledOnce()
     const again = await settings()
     expect(again.useMockLocation).toBe(false)
@@ -97,7 +98,7 @@ describe('environment safeguards', () => {
     expect(localStorage.getItem('taevago.bypassProximity')).toBe('true')
 
     const { getCurrentPosition, MOCK_ORIGIN } = await import('@/services/location')
-    expect(await getCurrentPosition(true)).toEqual({ lat: 14.6, lng: 121.1 })
+    expect(await getCurrentPosition(true)).toMatchObject({ position: { lat: 14.6, lng: 121.1 }, accuracyM: 12, isMock: false })
     expect(gps).toHaveBeenCalledOnce()
     const { assertNear } = await import('@/repositories/mock/MockPlaceRepository')
     expect(() => assertNear({ lat: 14.6, lng: 121.1 }, MOCK_ORIGIN)).toThrow()

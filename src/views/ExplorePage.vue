@@ -17,6 +17,7 @@
         </ion-segment>
       </ion-toolbar>
       <DemoNotice />
+      <LocationNotice v-if="loc.position" :message="loc.emergencyIssue && !loc.loading ? 'Nearby distances may be unreliable. ' + loc.emergencyIssue : loc.emergencyIssue" />
     </ion-header>
 
     <ion-content>
@@ -79,6 +80,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import LocationNotice from '@/components/LocationNotice.vue'
 import {
   IonBadge, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonIcon, IonLabel, IonPage, IonRefresher,
   IonRefresherContent, IonSegment, IonSegmentButton, IonSpinner, IonTitle, IonToolbar,
@@ -106,9 +108,12 @@ watch(places, (list) => {
 })
 
 async function onRefresh(ev: CustomEvent) {
-  await loc.refresh()
-  await refetch()
-  ;(ev.target as HTMLIonRefresherElement).complete()
+  try {
+    await loc.refresh()
+    if (loc.position) await refetch()
+  } finally {
+    ;(ev.target as HTMLIonRefresherElement).complete()
+  }
 }
 </script>
 

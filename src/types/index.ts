@@ -19,6 +19,14 @@ export interface LatLng {
   lng: number
 }
 
+/** A device location sample; timestamp uses Unix milliseconds, accuracy is in meters. */
+export interface LocationFix {
+  position: LatLng
+  accuracyM: number
+  timestamp: number
+  isMock: boolean
+}
+
 /** "HH:mm" 24h. A place with `hours: null` is open 24/7. Overnight ranges (22:00 to 06:00) are supported. */
 export interface OpeningHours {
   opensAt: string
@@ -61,6 +69,9 @@ export interface PlaceView extends Place {
   /** How many more confirmations a pending place needs before it goes live */
   confirmationsNeeded: number
 }
+
+/** Details can be read without GPS; distance is then unknown, not zero. */
+export type PlaceDetailView = Omit<PlaceView, 'distanceM'> & { distanceM: number | null }
 
 export interface Review {
   id: string

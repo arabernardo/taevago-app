@@ -25,6 +25,12 @@ describe('MockPlaceRepository', () => {
     for (let i = 1; i < list.length; i++) expect(list[i].distanceM).toBeGreaterThanOrEqual(list[i - 1].distanceM)
   })
 
+  it('allows details without GPS and does not invent a distance', async () => {
+    const detail = await places.getById('p1', null)
+    expect(detail.id).toBe('p1')
+    expect(detail.distanceM).toBeNull()
+  })
+
   it('filters by feature and free', async () => {
     const list = await places.getNearby({
       origin: MOCK_ORIGIN, radiusM: 2000, sort: 'distance',

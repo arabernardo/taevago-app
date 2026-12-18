@@ -1,3 +1,4 @@
+import { LocationError } from './location'
 import { MAX_CONTRIBUTE_DISTANCE_M, MAX_NEW_PLACES_PER_DAY, REVIEW_COOLDOWN_DAYS } from '@/constants/rules'
 
 export type AppErrorCode =
@@ -29,5 +30,6 @@ const MESSAGES: Record<AppErrorCode, string> = {
 }
 
 export function errorMessage(e: unknown): string {
+  if (e instanceof LocationError) return e.message
   return e instanceof AppError ? MESSAGES[e.code] : 'Something went wrong. Please try again.'
 }

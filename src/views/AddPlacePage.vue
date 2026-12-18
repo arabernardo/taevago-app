@@ -12,9 +12,10 @@
           <div class="grow">
             <strong>Pin: your current location</strong>
             <p class="muted" v-if="loc.position">{{ loc.position.lat.toFixed(5) }}, {{ loc.position.lng.toFixed(5) }}</p>
-            <p class="muted" v-else>Getting your location...</p>
+            <p class="muted" v-if="loc.fix">{{ loc.fix.isMock ? 'Mock location' : 'Accuracy: about ' + Math.ceil(loc.fix.accuracyM) + ' m' }}</p>
+            <p class="muted" v-if="loc.contributionIssue">{{ loc.contributionIssue }}</p>
           </div>
-          <ion-button size="small" fill="outline" @click="loc.refresh()">Refresh</ion-button>
+          <ion-button size="small" fill="outline" :disabled="loc.loading" @click="loc.refresh()">Refresh</ion-button>
         </ion-card-content>
       </ion-card>
 
@@ -79,12 +80,12 @@ import {
   IonButton, IonCard, IonCardContent, IonCheckbox, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonLabel,
   IonList, IonPage, IonSelect, IonSelectOption, IonSpinner, IonTitle, IonToolbar,
 } from '@ionic/vue'
-import { useIonRouter } from '@ionic/vue'
+import { onIonViewWillEnter, useIonRouter } from '@ionic/vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { locationOutline } from 'ionicons/icons'
 import { useForm } from 'vee-validate'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { z } from 'zod'
 import FeatureChips from '@/components/FeatureChips.vue'
 import { useDuplicateCheck } from '@/composables/queries'
@@ -120,18 +121,24 @@ const [locationHint] = defineField('locationHint')
 const [features] = defineField('features')
 
 const loc = useLocationStore()
+onIonViewWillEnter(() => loc.refresh())
 const qc = useQueryClient()
 const router = useIonRouter()
 
 const notDuplicate = ref(false)
+// A duplicate answer belongs to the name and pin the user actually reviewed.
+watch(() => [name.value, loc.position?.lat, loc.position?.lng], () => { notDuplicate.value = false })
 const debouncedName = useDebounced(name as unknown as ReturnType<typeof ref<string>>, 400)
 const { data: duplicates } = useDuplicateCheck(debouncedName as never)
 const needsDupeAnswer = computed(() => !!duplicates.value?.length && !notDuplicate.value)
-const canSubmit = computed(() => meta.value.valid && !!loc.position && !needsDupeAnswer.value && !mutation.isPending.value)
+const canSubmit = computed(() => meta.value.valid && !loc.contributionIssue && !needsDupeAnswer.value && !mutation.isPending.value)
 
 const mutation = useMutation({
-  mutationFn: (v: z.infer<typeof schema>) =>
-    placeRepo.create({ ...v, features: v.features, location: loc.position!, notDuplicate: notDuplicate.value }, loc.position!),
+  mutationFn: (v: z.infer<typeof schema>) => {
+    // Use the validated pin shown in the form; never silently move it on submission.
+    const position = loc.requireContributionPosition()
+    return placeRepo.create({ ...v, features: v.features, location: position, notDuplicate: notDuplicate.value }, position)
+  },
   onSuccess: async (place) => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['places'] }), qc.invalidateQueries({ queryKey: ['me'] })])
     resetForm()
@@ -142,13 +149,16 @@ const mutation = useMutation({
   onError: (e) => showToast(errorMessage(e), 'danger'),
 })
 
-const onSubmit = handleSubmit((values) => mutation.mutate(values))
+const onSubmit = handleSubmit((values) => {
+  if (canSubmit.value) mutation.mutate(values)
+})
 </script>
 
 <style scoped>
 .loc { display: flex; align-items: center; gap: 12px; }
 .loc ion-icon { font-size: 1.6rem; color: var(--ion-color-primary); }
-.grow { flex: 1; }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.loc { flex-wrap: wrap; }
 .grow p { margin: 2px 0 0; font-size: 0.8rem; }
 .pad { padding: 0 16px; }
 .small { font-size: 0.8rem; }

@@ -6,7 +6,7 @@ import { haversineM } from '@/services/geo'
 import { toPlaceView } from '@/services/placeView'
 import { featureVerdict } from '@/services/scoring'
 import { nameSimilarity } from '@/services/text'
-import type { LatLng, NearbyQuery, NewPlaceInput, Place, PlaceView } from '@/types'
+import type { LatLng, NearbyQuery, NewPlaceInput, Place, PlaceDetailView, PlaceView } from '@/types'
 import type { PlaceRepository } from '../types'
 import { ME, clone, delay, mockConfig, newId } from './config'
 import { getDb, saveDb } from './db'
@@ -38,7 +38,7 @@ export class MockPlaceRepository implements PlaceRepository {
       : list.sort((a, b) => a.distanceM - b.distanceM)
   }
 
-  async getById(id: string, origin: LatLng): Promise<PlaceView> {
+  async getById(id: string, origin: LatLng | null): Promise<PlaceDetailView> {
     await delay()
     const place = getDb().places.find((p) => p.id === id)
     if (!place) throw new AppError('NOT_FOUND')
