@@ -1,13 +1,8 @@
 import { MAX_CONTRIBUTE_DISTANCE_M } from '@/constants/rules'
 import { appEnvironment } from '@/config/environment'
 import { AppError } from '@/services/errors'
-import { haversineM } from '@/services/geo'
+import { haversineM, isGeographicCoordinate } from '@/services/geo'
 import type { LatLng, NewPlaceInput, PlaceView } from '@/types'
-
-export function isGeographicCoordinate(point: LatLng | null | undefined): point is LatLng {
-  return !!point && Number.isFinite(point.lat) && Math.abs(point.lat) <= 90 &&
-    Number.isFinite(point.lng) && Math.abs(point.lng) <= 180
-}
 
 export function samePosition(a: LatLng | null | undefined, b: LatLng | null | undefined): boolean {
   return !!a && !!b && a.lat === b.lat && a.lng === b.lng

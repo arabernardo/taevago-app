@@ -1,8 +1,12 @@
-import { WALKING_M_PER_MIN } from '@/constants/rules'
 import type { LatLng } from '@/types'
 
 export const EARTH_RADIUS_M = 6371008.8
 const toRad = (deg: number) => (deg * Math.PI) / 180
+
+export function isGeographicCoordinate(point: LatLng | null | undefined): point is LatLng {
+  return !!point && Number.isFinite(point.lat) && Math.abs(point.lat) <= 90 &&
+    Number.isFinite(point.lng) && Math.abs(point.lng) <= 180
+}
 
 /** Great-circle distance in meters. */
 export function haversineM(a: LatLng, b: LatLng): number {
@@ -31,13 +35,4 @@ export function deltaMeters(from: LatLng, to: LatLng): { dx: number; dy: number 
 export function formatDistance(m: number): string {
   if (m < 1000) return `${Math.round(m / 10) * 10 || 10} m`
   return `${(m / 1000).toFixed(1)} km`
-}
-
-export function walkingMinutes(m: number): number {
-  return Math.max(1, Math.ceil(m / WALKING_M_PER_MIN))
-}
-
-/** Opens the phone's maps app. Later you can swap this for a Capacitor App Launcher call. */
-export function directionsUrl(dest: LatLng): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lng}&travelmode=walking`
 }

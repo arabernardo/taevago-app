@@ -1,8 +1,8 @@
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import { isMapCoordinate } from '@/config/map'
-import { assertContributionProximity, isGeographicCoordinate } from '@/services/contributionPin'
+import { assertContributionProximity } from '@/services/contributionPin'
 import { errorMessage } from '@/services/errors'
-import { haversineM } from '@/services/geo'
+import { haversineM, isGeographicCoordinate } from '@/services/geo'
 import type { LatLng } from '@/types'
 
 /** An unconfirmed map tap is only a draft. GPS mode remains the default/fallback. */

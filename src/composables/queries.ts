@@ -5,7 +5,8 @@ import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
 import { LocationError } from '@/services/location'
 import type { LatLng } from '@/types'
-import { isGeographicCoordinate, type DuplicateResult } from '@/services/contributionPin'
+import type { DuplicateResult } from '@/services/contributionPin'
+import { isGeographicCoordinate } from '@/services/geo'
 
 function requireOrigin(origin: LatLng | null): LatLng {
   if (!origin) throw new LocationError('unavailable', 'Get your current location first.')

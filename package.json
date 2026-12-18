@@ -12,6 +12,7 @@
     "go": "npm run typecheck && npm test && vite build && npm run dev"
   },
   "dependencies": {
+    "@capacitor/app-launcher": "6.0.4",
     "@capacitor/core": "^6.1.0",
     "@capacitor/geolocation": "^6.0.0",
     "@ionic/vue": "^8.3.0",

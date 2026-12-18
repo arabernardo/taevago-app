@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rankForEmergency } from './emergency'
-import { formatDistance, haversineM, offsetMeters, walkingMinutes } from './geo'
+import { formatDistance, haversineM, offsetMeters } from './geo'
 import { bayesianScore, featureVerdict, trustLevelFor } from './scoring'
 import { nameSimilarity } from './text'
 import { isOpenNow } from './time'
@@ -19,7 +19,6 @@ describe('geo', () => {
   it('formats', () => {
     expect(formatDistance(120)).toBe('120 m')
     expect(formatDistance(1250)).toBe('1.3 km')
-    expect(walkingMinutes(160)).toBe(2)
   })
 })
 

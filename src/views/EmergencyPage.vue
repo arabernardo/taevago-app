@@ -22,7 +22,7 @@
 
       <div v-else-if="isLoading || isFetching" class="empty-state">
         <ion-spinner name="crescent" />
-        <p>Finding the nearest open CR...</p>
+        <p>Finding nearby open CRs...</p>
       </div>
 
       <div v-else-if="isError" class="empty-state">
@@ -37,11 +37,11 @@
       </div>
 
       <template v-else>
-        <p class="muted">Closest option right now ({{ index + 1 }} of {{ ranked.length }})</p>
+        <p class="muted">Suggested open CR ({{ index + 1 }} of {{ ranked.length }})</p>
         <ion-card class="hero">
           <ion-card-content>
-            <div class="walk">{{ walkingMinutes(current.distanceM) }}<small> min walk</small></div>
-            <p class="dist">{{ formatDistance(current.distanceM) }} away</p>
+            <div class="distance">{{ formatDistance(current.distanceM) }}</div>
+            <p class="dist">Straight-line distance</p>
             <h2>{{ current.name }}</h2>
             <p class="muted">{{ current.locationHint ?? PLACE_TYPE_LABEL[current.type] }}</p>
             <div class="badges">
@@ -53,9 +53,8 @@
           </ion-card-content>
         </ion-card>
 
-        <ion-button expand="block" size="large" color="danger" @click="go">
-          <ion-icon slot="start" :icon="navigateOutline" />Take me there
-        </ion-button>
+        <WalkingDirectionsButton :destination="current.location" color="danger" size="large"
+          :before-open="canOpenDirections" />
         <ion-button expand="block" fill="clear" :disabled="index >= ranked.length - 1" @click="index++">Not this one, show next</ion-button>
         <ion-button expand="block" fill="clear" size="small" :router-link="`/place/${current.id}`">See details</ion-button>
       </template>
@@ -65,13 +64,13 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
-import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue'
-import { navigateOutline } from 'ionicons/icons'
+import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue'
+import WalkingDirectionsButton from '@/components/WalkingDirectionsButton.vue'
 import { computed, ref, watch } from 'vue'
 import { useEmergencyCandidates } from '@/composables/queries'
 import { ACCESS_LABEL, FEATURE_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { rankForEmergency } from '@/services/emergency'
-import { directionsUrl, formatDistance, walkingMinutes } from '@/services/geo'
+import { formatDistance } from '@/services/geo'
 import { confirmedFeatures, hasEnoughRatings } from '@/services/scoring'
 import { useLocationStore } from '@/stores/location'
 
@@ -89,20 +88,22 @@ const current = computed(() => ranked.value[index.value])
 const accessText = computed(() =>
   current.value?.access === 'paid' && current.value.pricePhp ? `Paid ₱${current.value.pricePhp}` : current.value ? ACCESS_LABEL[current.value.access] : '',
 )
-function go() {
+function canOpenDirections() {
   try {
+    // Synchronous check before the browser follows the link or the native
+    // launcher runs. Never open a stale emergency result during refresh.
     loc.requireEmergencyPosition()
-    if (current.value) window.open(directionsUrl(current.value.location), '_system')
+    return !!current.value && !isLoading.value && !isFetching.value && !isError.value
   } catch {
     void refreshCandidates()
+    return false
   }
 }
 </script>
 
 <style scoped>
 .hero { margin: 8px 0 16px; text-align: center; }
-.walk { font-size: 4rem; font-weight: 800; line-height: 1; color: var(--ion-color-danger); }
-.walk small { font-size: 1.1rem; font-weight: 600; }
+.distance { font-size: clamp(2rem, 9vw, 3.5rem); font-weight: 800; line-height: 1; color: var(--ion-color-danger); }
 .dist { margin: 4px 0 12px; color: var(--ion-color-medium); }
 h2 { margin: 0 0 4px; }
 .badges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }

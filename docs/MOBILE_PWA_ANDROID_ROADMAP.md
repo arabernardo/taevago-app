@@ -13,12 +13,13 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1–A5.5 implemented; automated verification passed (104/104); manual acceptance deferred |
+| A5 — GPS and real maps | A5.1–A5.6 implemented; automated verification passed (127/127); manual acceptance deferred |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
+| E — User guide with screenshots | Planned; capture during consolidated acceptance and finalize before release |
 
 ## Assumptions
 
@@ -265,11 +266,17 @@ Files: src/config/map.ts, src/services/geo.ts, src/composables/useMap.ts, src/co
 
 Files: src/views/AddPlacePage.vue, src/views/AddPlacePage.test.ts, src/components/MapView.vue, src/components/MapView.test.ts, src/composables/useMap.ts, src/composables/useMap.test.ts, src/composables/useContributionPin.ts, src/composables/useContributionPin.test.ts, src/composables/queries.ts, src/composables/queries.test.ts, src/composables/useDebounced.ts, src/services/contributionPin.ts, src/services/contributionPin.test.ts, src/services/errors.ts, src/repositories/mock/MockPlaceRepository.ts, src/repositories/mock/repositories.test.ts, src/config/environment.test.ts, README.md. No additional packages, map providers, native permissions or GPS polling. Real restroom data and server-side enforcement still belong to Phase D.
 
-### A5.6. External walking directions
-- [ ] Open Google Maps directions URL with destination coordinates and travelmode=walking; no paid routing API needed for link-based navigation.
-- [ ] Implement shared platform-aware navigation and verify native behavior in C5.
-- Files: new src/services/navigation.ts, src/views/PlaceDetailPage.vue, src/views/EmergencyPage.vue.
-- In-app walking routes are deferred; straight-line distance is not walking distance.
+### A5.6. External walking directions (implemented; manual acceptance deferred)
+
+- [x] Shared navigation service constructs a validated and encoded HTTPS Google Maps directions URL (api=1, destination latitude/longitude, travelmode=walking). Omit origin, name, account data and API key; Maps determines or asks for the start location. Link-based directions do not use a paid routing API ([Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)).
+- [x] Shared WalkingDirectionsButton on detail and Emergency screens preserves the Take me there action with an explicit external walking-directions label. Web/PWA use a regular new-tab link (noopener/noreferrer); native uses Capacitor App Launcher 6.0.4 and lets the OS resolve the HTTPS link to Google Maps or a browser. Reject invalid coordinates, prevent duplicate native launches, and offer retry/selectable URL on launcher failure. C5 must verify native handoff, missing Maps/browser availability and Android Back.
+- [x] Details can open a valid destination without Taevago GPS; Emergency rechecks location freshness/accuracy and search status synchronously before opening, and refreshes if the fix is no longer valid. The next option uses its own coordinates.
+- [x] Remove misleading straight-line-derived walking-minute estimates from Explore cards, Details and Emergency. Label distance as straight-line; Google Maps provides the actual walking route and travel time when available. Emergency ranking is unchanged (reliability work remains A6).
+- [x] Label mock/sample destinations as demonstration only; preserve the demo warning. Directions need connectivity/coverage and do not verify that a restroom exists or is open.
+- [x] Install @capacitor/app-launcher 6.0.4, compatible with the existing Capacitor 6 core. Only the relevant package/lockfile entries added. Typecheck, production build and 127/127 automated tests (104 previous + 12 navigation service + 8 button + 3 screen integration tests).
+- [ ] Consolidated manual acceptance: verify detail and emergency links on phone web, installed PWA and Android with/without Google Maps installed, correct coordinate and walking mode, browser fallback, Android Back/return, retry and copyable link on native failure, stale Emergency fix, next candidate, GPS denied on Details, invalid coordinate disabled state, sample warnings and narrow portrait/landscape. Native sync and on-device tests remain C3/C5/C7.
+
+Files: src/services/navigation.ts, src/services/navigation.test.ts, src/components/WalkingDirectionsButton.vue, src/components/WalkingDirectionsButton.test.ts, src/views/PlaceDetailPage.vue, src/views/EmergencyPage.vue, src/views/WalkingDirections.test.ts, src/components/PlaceCard.vue, src/services/geo.ts, src/services/services.test.ts, src/services/contributionPin.ts, src/composables/queries.ts, src/composables/useContributionPin.ts, src/constants/rules.ts, package.json, package-lock.json, README.md. In-app walking routing/ETA and any paid routing APIs remain deferred.
 
 ### A5.7. Map failure and fallback
 - [ ] Handle slow network, map load failure and retry; keep list and emergency search usable independently of map tiles.
@@ -414,7 +421,7 @@ Coarse location is approximate; fine location is more precise. Do not request ba
 |---|---|
 | Test Android Back and modal dismissal | src/router/index.ts, src/App.vue |
 | Refresh on app resume | new src/composables/useNativeApp.ts |
-| External map navigation | new src/services/navigation.ts |
+| External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 6.0.4, align its major if upgrading Capacitor, test HTTPS handoff to Maps/browser and Back |
 | System bars and safe areas | src/theme/variables.css |
 | Keyboard | src/views/AddPlacePage.vue and modal components |
 | Persistent settings | src/composables/usePersistedRef.ts |
@@ -424,7 +431,7 @@ Coarse location is approximate; fine location is more precise. Do not request ba
 
 Application lifecycle describes opening, closing, backgrounding and resuming an app.
 
-Optional compatible packages: @capacitor/app (lifecycle/back), @capacitor/app-launcher (external apps), @capacitor/browser (external web pages), @capacitor/network (connectivity), @capacitor/preferences (settings), @capacitor/status-bar, @capacitor/splash-screen, @capacitor/camera (later), @capacitor/haptics (vibration feedback).
+App Launcher is already installed for A5.6. Optional compatible packages: @capacitor/app (lifecycle/back), @capacitor/browser (external web pages), @capacitor/network (connectivity), @capacitor/preferences (settings), @capacitor/status-bar, @capacitor/splash-screen, @capacitor/camera (later), @capacitor/haptics (vibration feedback).
 
 ### C6. Branding
 - Reuse the approved B3 icon artwork; platform-specific files are still required.
@@ -486,6 +493,20 @@ Row Level Security (RLS) controls which database records a user can read or modi
 
 User-generated content is information contributed by users.
 
+## Phase E — Screenshot-based user guide (user-requested)
+
+### E1. Create the illustrated Taevago user guide
+- [ ] Create `docs/USER_GUIDE.md` with real, captioned screenshots saved under `docs/user-guide/screenshots/`; link the guide from README.md. Use plain language and step-by-step instructions for nontechnical phone users.
+- [ ] Cover opening the web app, PWA installation, direct Android APK installation (when available), location permission and what to do when GPS/connection is unavailable.
+- [ ] Cover Explore map/list, map groups, radius, filters/recenter, TAE NA! emergency options and walking directions, restroom Details/open/access/verified status, rating, confirmation, reporting (including Something else), Add CR/GPS or map picker/duplicate check, Profile/points, offline behavior and help. Explain actual walking directions vs straight-line distance.
+- [ ] Include screenshots of the actual tested app in phone portrait, with selected landscape/Android permission or installation examples where helpful. Pair each screenshot with the relevant instruction and descriptive alt text; use callouts only when needed. No fabricated or conceptual screenshots.
+- [ ] Capture a labeled demo guide after A–C UI and installation flows stabilize during consolidated acceptance; refresh screenshots after Phase D changes for accounts/authentication, real data, moderation and privacy, before public release. Clearly distinguish demo data (not for real navigation) and actual verified data.
+- [ ] Keep credentials, personal GPS coordinates, identifying information and unrelated notifications out of screenshots. Use a controlled test/demo account and test location. Record build/version, verification date and screenshot platform; re-capture after material UI changes.
+- [ ] Review guide on mobile, ensure screenshots match current labels, steps and destinations, and verify Markdown links. Optionally export a printable PDF once the guide is finalized.
+
+### E2. Maintain the guide
+- [ ] Make guide accuracy a release checklist item; update affected sections and screenshots for each user-visible change. Do not publish the full guide as completed until actual screenshots and instructions have been reviewed.
+
 ## 8. Recommended order and estimates
 
 | Order | Task | Rough effort |
@@ -499,6 +520,7 @@ User-generated content is information contributed by users.
 | 5 | Supabase and authentication | 4–7 days |
 | 6 | Initial restroom data import and verification | Estimate after data audit |
 | 7 | Moderation and consolidated acceptance/release testing | 2–5 days (re-estimate based on deferred manual checks) |
+| 8 | Screenshot-based user guide and review (Phase E; capture during acceptance) | Roughly 0.5–1 day after UI stabilizes; update after production changes |
 
 Original estimates (before moving real maps earlier): installable prototype roughly 4–8 working days; add approximately 2–5 days for the expanded A5 map work. Public MVP (minimum viable product, the smallest useful release): roughly 12–25 days. Estimates assume a solo developer and a successful baseline build; exclude verified restroom data collection, ongoing moderation, major dependency migration issues and Play approval.
 
@@ -508,6 +530,7 @@ Original estimates (before moving real maps earlier): installable prototype roug
 - [ ] Execute A7, B7 and C7 checks, plus all Phase D production-data, moderation and privacy checks as applicable to the intended release.
 - [ ] Verify icon rendering in the browser, PWA and Android launcher; repeat regression checks for previously accepted A1–A4.
 - [ ] Resolve failures and rerun affected tests before public release. Deferred manual checks are not treated as passed.
+- [ ] Capture/review actual screenshots and complete the versioned user guide (Phase E), with demo warnings and final instructions reflecting the tested build.
 
 ## 9. Resources
 
@@ -515,6 +538,8 @@ Original estimates (before moving real maps earlier): installable prototype roug
 - [Capacitor 6](https://capacitorjs.com/docs/v6)
 - [Android integration](https://capacitorjs.com/docs/android)
 - [Capacitor Geolocation 6](https://capacitorjs.com/docs/v6/apis/geolocation)
+- [Capacitor App Launcher 6](https://capacitorjs.com/docs/v6/apis/app-launcher)
+- [Google Maps URLs (walking directions)](https://developers.google.com/maps/documentation/urls/get-started)
 - [Vite PWA](https://vite-pwa-org.netlify.app/)
 - [Supabase](https://supabase.com/docs)
 - [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)

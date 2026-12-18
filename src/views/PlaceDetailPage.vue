@@ -18,7 +18,7 @@
       <template v-else>
         <div class="hero">
           <h1>{{ place.name }}</h1>
-          <p class="muted">{{ PLACE_TYPE_LABEL[place.type] }}<template v-if="distanceM !== null"> · {{ formatDistance(distanceM) }} · {{ walkingMinutes(distanceM) }} min walk</template><template v-else> · Distance unavailable</template></p>
+          <p class="muted">{{ PLACE_TYPE_LABEL[place.type] }}<template v-if="distanceM !== null"> · {{ formatDistance(distanceM) }} straight-line</template><template v-else> · Distance unavailable</template></p>
           <div class="score-row">
             <template v-if="hasEnoughRatings(place.ratingCount)">
               <StarRating :model-value="place.score" readonly :size="22" />
@@ -56,7 +56,7 @@
         </ion-list>
 
         <div class="actions">
-          <ion-button expand="block" @click="navigate"><ion-icon slot="start" :icon="navigateOutline" />Take me there</ion-button>
+          <WalkingDirectionsButton :destination="place.location" />
           <ion-button expand="block" color="secondary" @click="rateOpen = true"><ion-icon slot="start" :icon="starOutline" />Rate this CR</ion-button>
         </div>
 
@@ -103,17 +103,18 @@ import {
   IonItem, IonLabel, IonList, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter,
 } from '@ionic/vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import { checkmarkDoneOutline, flagOutline, locationOutline, navigateOutline, starOutline, timeOutline } from 'ionicons/icons'
+import { checkmarkDoneOutline, flagOutline, locationOutline, starOutline, timeOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import RateModal from '@/components/RateModal.vue'
 import LocationNotice from '@/components/LocationNotice.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import StarRating from '@/components/StarRating.vue'
+import WalkingDirectionsButton from '@/components/WalkingDirectionsButton.vue'
 import { usePlace, useReviews } from '@/composables/queries'
 import { ACCESS_LABEL, FEATURE_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
 import { errorMessage } from '@/services/errors'
-import { directionsUrl, formatDistance, haversineM, walkingMinutes } from '@/services/geo'
+import { formatDistance, haversineM, isGeographicCoordinate } from '@/services/geo'
 import { featureVerdict, hasEnoughRatings } from '@/services/scoring'
 import { formatHours, timeAgo } from '@/services/time'
 import { useLocationStore } from '@/stores/location'
@@ -127,7 +128,7 @@ onIonViewWillEnter(() => loc.ensure())
 const qc = useQueryClient()
 const { data: place, isLoading, isError } = usePlace(idRef)
 const { data: reviews } = useReviews(idRef)
-const distanceM = computed(() => place.value && loc.position && !loc.emergencyIssue
+const distanceM = computed(() => place.value && isGeographicCoordinate(place.value.location) && loc.position && !loc.emergencyIssue
   ? Math.round(haversineM(loc.position, place.value.location)) : null)
 
 const rateOpen = ref(false)
@@ -151,9 +152,6 @@ function voteSummary(votes: Partial<Record<FeatureKey, boolean>>) {
 function openReport(reason?: ReportReason) {
   reportReason.value = reason
   reportOpen.value = true
-}
-function navigate() {
-  if (place.value) window.open(directionsUrl(place.value.location), '_system')
 }
 
 const confirm = useMutation({

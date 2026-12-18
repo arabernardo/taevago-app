@@ -5,8 +5,7 @@
         <div class="main">
           <h3>{{ place.name }}</h3>
           <p class="muted">
-            {{ PLACE_TYPE_LABEL[place.type] }} · {{ formatDistance(place.distanceM) }} ·
-            {{ walkingMinutes(place.distanceM) }} min walk
+            {{ PLACE_TYPE_LABEL[place.type] }} · {{ formatDistance(place.distanceM) }} straight-line
           </p>
         </div>
         <div class="score">
@@ -34,7 +33,7 @@ import { IonBadge, IonCard, IonCardContent, IonIcon } from '@ionic/vue'
 import { star } from 'ionicons/icons'
 import { computed } from 'vue'
 import { ACCESS_LABEL, FEATURE_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
-import { formatDistance, walkingMinutes } from '@/services/geo'
+import { formatDistance } from '@/services/geo'
 import { confirmedFeatures, hasEnoughRatings } from '@/services/scoring'
 import type { PlaceView } from '@/types'
 

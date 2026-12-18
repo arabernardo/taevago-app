@@ -22,7 +22,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
 
-## Street map (A5.2–A5.5)
+## Street map and directions (A5.2–A5.6)
 
 - Use Node.js 22 or newer for the locked MapLibre dependencies, then run `npm ci`.
 - MapLibre GL JS 6.22.0 is pinned; the default OpenFreeMap Liberty style is
@@ -56,6 +56,13 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
   and name. Cancel or use GPS instead if the map is unavailable; GPS refresh
   does not move a confirmed manual pin. Full map failure handling (A5.7)
   remains planned.
+- **Take me there** on Details and Emergency opens Google Maps walking directions
+  using the destination coordinates only. Web/PWA use a new-tab HTTPS link;
+  Capacitor native uses the pinned App Launcher 6.0.4 HTTPS handoff (Android
+  sync/device verification still in Phase C). No routing API key is required;
+  the OS may use the installed Maps app or a browser. Maps chooses or asks for
+  the starting point. Distances displayed inside Taevago are straight-line, not
+  estimated walking time. Demo pins are not for real navigation.
 - Pan/pinch/zoom use the map itself. Refresh location/places from the Map toolbar;
   pull-to-refresh remains on List to avoid conflicting with map gestures. A
   loading/error state offers List view without requiring the map renderer.
@@ -143,3 +150,14 @@ When you run local development on a desktop browser (window wider than 600px, wi
 - Turn it off for one visit: add `?frame=off` (for example `http://localhost:5173/?frame=off`).
 - It never applies to native iOS/Android builds or to a real phone browser.
 - To remove it permanently, delete the `web-phone-frame` block in `src/main.ts` and the CSS import.
+
+
+## Planned user guide (Phase E)
+
+The roadmap tracks an illustrated, nontechnical `docs/USER_GUIDE.md` with
+actual versioned phone screenshots in `docs/user-guide/screenshots/`, captured
+during consolidated acceptance after the UI stabilizes. The guide will cover
+web/PWA/Android installation, permissions, Explore, Emergency, walking
+directions, Add CR, ratings/reports, Profile and troubleshooting. It is planned,
+not yet published; refresh it for production accounts and verified data before
+release. See [the official roadmap](docs/MOBILE_PWA_ANDROID_ROADMAP.md).
