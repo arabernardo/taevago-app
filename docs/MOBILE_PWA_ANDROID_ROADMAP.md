@@ -13,10 +13,10 @@ The original audit below is retained as historical context; the roadmap reflects
 | A2 — Mobile layout | Completed (21/21 acceptance tests) |
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
-| A5 — GPS and real maps | A5.1 implemented; automated verification passed; user/browser acceptance pending |
+| A5 — GPS and real maps | A5.1 implemented; automated verification passed; manual acceptance deferred to final release testing |
 | A6 — Emergency reliability | Pending |
 | A7 — Physical phone browser testing | Pending |
-| B — PWA and Vercel | Pending |
+| B — PWA and Vercel | Pending; B3 icon design prioritized before A5.2 |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 
@@ -28,6 +28,8 @@ The original audit below is retained as historical context; the roadmap reflects
 - Support offline application loading, with internet required for live features.
 - Prioritize direct Android installation before Play Store publishing.
 - Retain mock data for development and explicitly labeled demos.
+- Continue implementation without pausing for per-phase manual acceptance from A5.1 onward; run typecheck, automated tests and build as changes are made. Preserve all manual checklists and consolidate them into one final acceptance pass before release. Earlier A1–A4 acceptance results remain recorded.
+- Prioritize B3 icon artwork and favicon now, before A5.2. User selects the design first; reuse the selected artwork for PWA and Android branding.
 
 ## 1. Executive summary
 
@@ -178,19 +180,19 @@ An environment variable is a build setting. Only public settings belong in VITE_
 - [x] Regression: map/list layout, emergency footer, tabs, filters, rating, reports, Add CR and portrait/landscape remain usable.
 - [x] Confirm TypeScript/tests/build locally and push no unrelated changes.
 
-Files and tests are described in README.md. No new dependencies. A4 accepted based on user-reported verification; A5.1 is now in acceptance testing.
+Files and tests are described in README.md. No new dependencies. A4 accepted based on user-reported verification; A5.1 is implemented; manual acceptance is deferred to the final consolidated pass.
 
-### A5.1. Improve GPS (implemented; user acceptance pending)
+### A5.1. Improve GPS (implemented; manual acceptance deferred)
 - [x] Handle permission denial, disabled location, timeouts, invalid/unavailable fixes and retries: src/services/location.ts, src/services/errors.ts.
 - [x] Track device timestamp and reported accuracy; reject stale/poor fixes for GPS-dependent actions; deduplicate requests and ignore outdated mock/real responses: src/stores/location.ts, src/types/index.ts.
 - [x] Refresh on startup, browser visibility return, restored navigation, emergency entry and Add CR entry; expose retry and warnings: src/App.vue, src/views/EmergencyPage.vue, src/views/AddPlacePage.vue, src/views/ExplorePage.vue, src/components/LocationNotice.vue.
 - [x] Guard new place, review and confirmation submissions; retain GPS-independent details, reviews and reports: src/views/AddPlacePage.vue, src/components/RateModal.vue, src/views/PlaceDetailPage.vue, src/composables/queries.ts, src/repositories/types.ts, src/repositories/mock/MockPlaceRepository.ts, src/services/placeView.ts.
 - [x] Automated verification: 49/49 tests (25 existing, 21 GPS service/store, 2 query integration, 1 GPS-independent detail); TypeScript and production build passed.
-- [ ] User/browser acceptance (below). Native permission/resume behavior must also be tested in Phase C; no native lifecycle dependency added here.
+- [ ] User/browser acceptance (below): deferred by user to final consolidated testing. Native permission/resume behavior must also be tested after Phase C implementation; no native lifecycle dependency added here.
 
 Initial policy (tunable after device tests): a fix expires at 60 seconds. Emergency search needs reported accuracy of 150 m or better; adding, reviewing and confirming need 50 m or better. The existing 150 m proximity rule remains separate. Accuracy is the device's uncertainty estimate, not proof of presence. Explore may still show nearby results for a stale/coarse fix with a warning; emergency search has no stale or mock fallback in demo. Detail links, viewing reviews and reporting work without GPS; distances are then unavailable. Manual map location picking remains A5.5. A 15-second application timeout bounds the foreground wait, including on Capacitor 6 Android (which ignores the native single-fix timeout). A late result cannot overwrite a newer result. A2/A3 layout, A4 demo restrictions and sample-data warnings remain unchanged.
 
-#### A5.1 acceptance
+#### A5.1 acceptance (deferred to final testing)
 - [ ] Development: default mock GPS loads sample places, toggle to real GPS works and switching back restores mock data location.
 - [ ] Browser permission denied shows an actionable error; allow access and retry recovers.
 - [ ] Simulated precise GPS (e.g. 20 m) retrieves nearby sample places around Makati.
@@ -295,9 +297,12 @@ A manifest tells the browser the app name, icons, colors and launch behavior.
 
 Standalone hides the usual browser address bar.
 
-### B3. Icons
+### B3. Icons (prioritized before A5.2)
+- [ ] Select original Taevago app-icon artwork (design approval pending).
 - [ ] Create public/icons/icon-192.png, public/icons/icon-512.png, public/icons/maskable-512.png and public/favicon.ico.
-- [ ] Reference icons in vite.config.ts and index.html.
+- [ ] Reference favicon in index.html to replace the default browser globe.
+- [ ] Reference PWA icons in vite.config.ts when B1/B2 are implemented.
+- Reuse the approved artwork for Android C6 when the native project exists.
 
 A maskable icon adapts to different launcher shapes.
 
@@ -392,6 +397,7 @@ Application lifecycle describes opening, closing, backgrounding and resuming an 
 Optional compatible packages: @capacitor/app (lifecycle/back), @capacitor/app-launcher (external apps), @capacitor/browser (external web pages), @capacitor/network (connectivity), @capacitor/preferences (settings), @capacitor/status-bar, @capacitor/splash-screen, @capacitor/camera (later), @capacitor/haptics (vibration feedback).
 
 ### C6. Branding
+- Reuse the approved B3 icon artwork; platform-specific files are still required.
 - [ ] Add launcher icons: android/app/src/main/res/mipmap-*/.
 - [ ] Add startup graphics: android/app/src/main/res/drawable*/.
 - [ ] Verify name and appearance: android/app/src/main/res/values/strings.xml, styles.xml, capacitor.config.ts.
@@ -455,15 +461,23 @@ User-generated content is information contributed by users.
 | Order | Task | Rough effort |
 |---|---|---|
 | 1 | Baseline, mobile layout and viewport | Part of 2–3 days |
+| 1a | B3 icon design and favicon (prioritized now) | Before A5.2 |
 | 2 | Location and emergency reliability | Part of 2–3 days |
 | 2a | Real map, markers, location picker and navigation | 2–5 days (rough estimate) |
 | 3 | Deploy labeled demo and PWA | 1–2 days |
 | 4 | Generate and test Android APK | 1–3 days |
 | 5 | Supabase and authentication | 4–7 days |
 | 6 | Initial restroom data import and verification | Estimate after data audit |
-| 7 | Moderation and release testing | 2–5 days |
+| 7 | Moderation and consolidated acceptance/release testing | 2–5 days (re-estimate based on deferred manual checks) |
 
 Original estimates (before moving real maps earlier): installable prototype roughly 4–8 working days; add approximately 2–5 days for the expanded A5 map work. Public MVP (minimum viable product, the smallest useful release): roughly 12–25 days. Estimates assume a solo developer and a successful baseline build; exclude verified restroom data collection, ongoing moderation, major dependency migration issues and Play approval.
+
+### Final consolidated acceptance (user decision)
+
+- [ ] Execute deferred A5.1 checklist and A5.2–A6 feature checks.
+- [ ] Execute A7, B7 and C7 checks, plus all Phase D production-data, moderation and privacy checks as applicable to the intended release.
+- [ ] Verify icon rendering in the browser, PWA and Android launcher; repeat regression checks for previously accepted A1–A4.
+- [ ] Resolve failures and rerun affected tests before public release. Deferred manual checks are not treated as passed.
 
 ## 9. Resources
 
