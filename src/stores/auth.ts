@@ -234,14 +234,20 @@ export const useAuthStore = defineStore('auth', () => {
       // Do not permit another password change after a successful update, even if logout fails.
       recoveryReady.value = false
       await authService.logout()
-      if (!disposed) applySession(null)
+      if (!disposed) {
+        clearRecoveryMarker()
+        applySession(null)
+      }
     }, 'Could not finish password reset. Try again or request a new link.')
   }
 
   function logout() {
     return run(async () => {
       await authService.logout()
-      if (!disposed) applySession(null)
+      if (!disposed) {
+        clearRecoveryMarker()
+        applySession(null)
+      }
     }, 'Could not log out. Please try again.')
   }
 

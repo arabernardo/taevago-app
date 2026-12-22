@@ -264,3 +264,35 @@ describe('session lifecycle reconciliation', () => {
     expect(store.canAccessCore()).toBe(false)
   })
 })
+
+describe('explicit recovery marker cleanup', () => {
+  const verified = { ...session, user: { ...session.user, email_confirmed_at: '2026-12-22T00:00:00Z' } }
+  it('clears the recovery marker after explicit logout', async () => {
+    localStorage.setItem('taevago.recovery.pending', '1')
+    service.restoreSession.mockResolvedValue(verified)
+    service.logout.mockResolvedValue(undefined)
+    const store = useAuthStore()
+    await store.initialize()
+    expect(store.recoveryPending).toBe(true)
+    await store.logout()
+    expect(localStorage.getItem('taevago.recovery.pending')).toBeNull()
+    expect(store.recoveryPending).toBe(false)
+  })
+  it('retains the recovery marker if logout fails', async () => {
+    localStorage.setItem('taevago.recovery.pending', '1')
+    service.restoreSession.mockResolvedValue(verified)
+    service.logout.mockRejectedValue(new Error('network'))
+    const store = useAuthStore()
+    await store.initialize()
+    await expect(store.logout()).rejects.toThrow('Could not log out')
+    expect(localStorage.getItem('taevago.recovery.pending')).toBe('1')
+    expect(store.canAccessCore()).toBe(false)
+  })
+  it('retains a cross-tab recovery marker during empty session initialization', async () => {
+    localStorage.setItem('taevago.recovery.pending', '1')
+    const store = useAuthStore()
+    await store.initialize()
+    expect(store.session).toBeNull()
+    expect(localStorage.getItem('taevago.recovery.pending')).toBe('1')
+  })
+})
