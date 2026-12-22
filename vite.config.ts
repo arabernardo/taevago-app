@@ -4,12 +4,14 @@ import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { resolveEnvironment } from './src/config/environmentPolicy'
+import { resolveSupabaseConfig } from './src/config/supabaseConfig'
 
 export default defineConfig(({ command, mode }) => {
   if (command === 'build') {
     const env = loadEnv(mode, process.cwd(), 'VITE_')
     // A web/native release must never allow development-only features.
     resolveEnvironment(false, env.VITE_APP_MODE, env.VITE_DATA_SOURCE)
+    resolveSupabaseConfig(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY)
   }
 
   return {

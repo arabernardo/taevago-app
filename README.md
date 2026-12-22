@@ -248,7 +248,7 @@ a secure context (HTTPS or localhost). The mock data is not real navigation data
 - Reset mock data.
 
 ## Not built yet (on purpose)
-Auth, photo upload and moderation, real map, push, offline cache, i18n (English/Filipino), Supabase.
+Mandatory authentication UI, shared restroom database, photo upload and moderation, push, i18n (English/Filipino).
 
 ## Phone frame on desktop
 
@@ -279,12 +279,17 @@ In the repository root, create the ignored `.env.local` file with:
 ```dotenv
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
-````
+```
 
 Use the actual project URL and publishable key from the dashboard. Never use the
 secret/service-role key or database password in VITE_ variables. The new
 `src/config/supabaseConfig.ts` validator checks the public configuration without
-printing rejected credentials. SDK installation, committed npm lockfile, shared
-client, release configuration enforcement and automated verification are pending.
+printing rejected credentials. The SDK is pinned to 2.120.1 in the committed lockfile
+(Node 22+). The shared lazy client is in `src/services/supabase.ts`; it uses PKCE,
+persistent sessions and automatic token refresh. Callback handling is deferred to the
+later auth steps. Production builds now require valid public configuration in `.env.local`
+or environment variables. Restart Vite after changes. Run `npm ci`, `npm run typecheck`,
+`npm test`, `npm run build`, and `npm run verify:pwa`. Full execution is pending local
+verification because the implementation environment cannot reach the npm registry.
 The existing app still uses local mock data and has no mandatory authentication;
 do not deploy it as an authenticated demo until B5A is complete.
