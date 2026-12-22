@@ -10,8 +10,8 @@
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "go": "npm run typecheck && npm test && vite build && npm run dev",
-    "go:preview": "npm run typecheck && npm test && vite build && npm run preview"
+    "go": "npm run typecheck && npm test && vite build && npm run verify:pwa && npm run dev",
+    "go:preview": "npm run typecheck && npm test && vite build && npm run verify:pwa && npm run preview"
   },
   "dependencies": {
     "@capacitor/app-launcher": "6.0.4",
