@@ -136,6 +136,7 @@ import { useContributionPin } from '@/composables/useContributionPin'
 import { matchesDuplicateCheck, preparePlaceSubmission } from '@/services/contributionPin'
 import { useDuplicateCheck } from '@/composables/queries'
 import { useDebounced } from '@/composables/useDebounced'
+import { useUpdateBlocker } from '@/composables/useUpdateGuard'
 import { ACCESS_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
 import { AppError, errorMessage } from '@/services/errors'
@@ -226,6 +227,11 @@ const mutation = useMutation({
   },
   onError: (e) => showToast(errorMessage(e), 'danger'),
 })
+
+// Ionic retains tab drafts; protect changed form fields and confirmed/draft
+// pins until submission, clearing the draft or component destruction.
+useUpdateBlocker(() => meta.value.dirty || !!confirmed.value || editing.value ||
+  notDuplicate.value || mutation.isPending.value)
 
 const onSubmit = handleSubmit((values) => {
   if (canSubmit.value) mutation.mutate(values)

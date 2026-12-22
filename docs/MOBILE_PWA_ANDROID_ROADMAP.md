@@ -16,7 +16,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
 | A6 — Emergency reliability | Implemented; automated verification passed (164/164); manual acceptance deferred |
 | A7 — Physical phone browser testing | Deferred to consolidated acceptance |
-| B — PWA and Vercel | B1–B4 implemented; build/manifest/offline-policy checks passed; B5 next; manual acceptance deferred |
+| B — PWA and Vercel | B1–B5 implemented; automated update/offline checks passed; B6 next; manual acceptance deferred |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 | E — User guide with screenshots | Planned; capture during consolidated acceptance and finalize before release |
@@ -332,7 +332,7 @@ A Progressive Web App is a website that can be installed and launched like an ap
 ### B2. Manifest
 - [x] Configure manifest in vite.config.ts and metadata in index.html. Generate dist/manifest.webmanifest and its HTML link with the build plugin; no separate hand-maintained manifest.
 - [x] Set a stable app identity (`id: '/'`), English language and the approved metadata below. Add theme color, description, Apple home-screen title and touch icon to the existing HTML without changing the viewport or favicon.
-- [x] Keep `injectRegister: null`: no injected auto-registration script. B4 adds explicit secure-web-only registration in application code, and B5 will add user-controlled updates.
+- [x] Keep `injectRegister: null`: no injected auto-registration script. B4 adds explicit secure-web-only registration in application code, and B5 adds user-controlled updates.
 
 A manifest tells the browser the app name, icons, colors and launch behavior.
 
@@ -367,7 +367,7 @@ B1–B3 verification:
 
 ### B4. Offline support
 - [x] **B4.1 — Worker generation.** Precache all built JS/CSS including lazy-loaded routes and the bundled map renderer/worker, HTML, manifest, favicon and approved install icons. Exclude unused 1024px master artwork. Restrict navigation fallback to root, known tab routes, place Details and Emergency; no runtime caching of remote tiles, API data, GPS or contributions.
-- [x] **B4.2 — Secure web registration.** Explicitly register the built worker in src/main.ts via src/services/pwa.ts, only in secure production browser/PWA contexts. Native and dev skip registration; unsupported/blocked workers do not prevent online use. An installed newer worker waits instead of forcing a reload; user-controlled updates remain B5.
+- [x] **B4.2 — Secure web registration.** Explicitly register the built worker through src/services/pwa.ts (originally main.ts; now App.vue/usePWA in B5), only in secure production browser/PWA contexts. Native and dev skip registration; unsupported/blocked workers do not prevent online use. An installed newer worker waits instead of forcing a reload; user-controlled updates are implemented in B5.
 - [x] **B4.3 — Connection state.** src/composables/useNetwork.ts reads the browser's current online hint, responds to online/offline, pageshow and visible resume, and removes listeners on unmount. A network connection does not prove a remote provider is available.
 - [x] **B4.4 — Offline notice and fallback.** src/components/OfflineBanner.vue appears on Explore, Details, Emergency, Add CR and Profile while offline. Explore initially chooses List on an offline launch, but never forces a later view switch. Existing map error/retry/list controls and GPS validation remain intact.
 - [x] **B4.5 — Local data.** Reuse the existing persistent mock/demo database and Vue Query offline policy from A5.7, rather than invent another cache or storage service. Nearby, Details, Emergency, filters, reviews, Profile and duplicate checks use local data; GPS-dependent features still require a valid fix. Demo contributions remain on this device; saving is best-effort if browser storage is available. Future backend queries, shared submissions and real synchronization remain Phase D.
@@ -382,11 +382,15 @@ Offline scope: the web interface after a successful online visit/install and loc
 Files: vite.config.ts, src/main.ts, src/services/pwa.ts, src/composables/useNetwork.ts, src/components/OfflineBanner.vue, src/composables/queries.ts, src/views/{ExplorePage,EmergencyPage,PlaceDetailPage,AddPlacePage,ProfilePage}.vue, scripts/verify-pwa.mjs, related tests and README.md. No package or lockfile changes.
 
 ### B5. Updates
-- [ ] Create src/composables/usePWA.ts and src/components/AppUpdatePrompt.vue.
-- [ ] Update src/App.vue, src/main.ts and vite.config.ts.
-- [ ] Avoid automatic reloads during contributions.
+- [x] **B5.1 — Detect updates.** Observe the production web worker registration, pre-existing waiting worker, new installs and controller changes. First install is not an update. Check for updates on visible resume/reconnect and every 30 minutes while visible/online, with a one-minute cooldown; failed checks do not block the app.
+- [x] **B5.2 — Shared lifecycle.** src/composables/usePWA.ts owns the single registration and lifecycle from App.vue, reusing the existing secure-web guard in src/services/pwa.ts. Remove duplicate registration from main.ts. Keep dev/native/insecure/unsupported contexts excluded; clean up event listeners and timers.
+- [x] **B5.3 — Update prompt.** src/components/AppUpdatePrompt.vue provides an accessible, responsive non-modal notice with explicit Later and Update now actions. Do not cover emergency use or interrupt contribution work. Later dismisses this waiting version for the current app session; a new waiting worker or later launch can prompt again.
+- [x] **B5.4 — User-controlled activation.** Keep Workbox `skipWaiting: false` and `clientsClaim: true`. Send `SKIP_WAITING` only when a user accepts a waiting update; reload once only when the accepted worker controls the page and the reload guard still allows it. Handle duplicate clicks, rejected messages, failed workers and a 20-second activation timeout without forced refresh. If another tab activates a version, offer a user-controlled refresh rather than reloading this tab automatically.
+- [x] **B5.5 — Protect contributions.** src/composables/useUpdateGuard.ts manages scoped locks for dirty Add CR fields, edited/confirmed map pins, duplicate acknowledgement, open rating/report dialogs and their pending submissions. Retained Ionic drafts remain locked across tab switches. App.vue also blocks the prompt/actions on Add CR and Emergency and during any TanStack Query mutation. Recheck the guard before both activation and reload. If a contribution starts during activation, finish or clear it before explicitly refreshing; never reload automatically when the lock clears. User-initiated browser reload/close is outside this guard.
+- [x] **B5.6 — Automated verification.** TypeScript, 192/192 tests, production build and `npm run verify:pwa` pass. Tests cover initial install, waiting/new update, Later, accepted activation, duplicate clicks, blocked and mid-activation edits, other-tab activation, failure/timeout, resume/recheck and listener cleanup; actual editor locks and prompt buttons are also tested. The build script now distinguishes stale/missing clientsClaim and cache-cleanup flags and suggests rebuilding before verification.
+- [ ] **Consolidated B7 acceptance:** Serve two distinguishable consecutive production builds at the same HTTPS/localhost origin (initial B5 rollout from B4 has no old-client prompt until B5 loads). Install version A and wait for control; deploy B and allow update check. Verify first-install silence, waiting prompt, Later/no refresh, navigation, close/relaunch, repeated update detection, Update now/one reload and version B. Test dirty Add CR (including hidden cached draft and pin), rating/report dialogs, pending writes, Emergency and work begun during activation; prompt returns only after locks clear and no unapproved reload. Test activation/check failures, offline/reconnect/resume, stale-worker timeout, other-tab activation/no auto reload, both orientations, keyboard/focus, 44px buttons, protected demo persistence and all earlier B4 offline behavior. Verify native/dev never register or display a prompt. Include update instructions and actual screenshots in Phase E.
 
-A composable is a reusable Vue function that shares behavior.
+A composable is a reusable Vue function that shares behavior. A waiting service worker is a downloaded update that has not yet taken control of the app. No additional packages are needed. Updates are coordinated within each open app instance; a version activated in another tab can change its worker/cache before this tab refreshes, so old lazy-loaded chunks may be unavailable until the user safely reloads. No cross-tab draft syncing or server data migration is implemented.
 
 ### B6. Deploy to Vercel
 - [ ] Use Vite framework, npm ci, npm run build, dist output and VITE_DATA_SOURCE=mock for the labeled demo.

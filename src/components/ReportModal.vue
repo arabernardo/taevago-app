@@ -41,6 +41,7 @@ import { reportRepo } from '@/repositories'
 import { errorMessage } from '@/services/errors'
 import { REPORT_REASONS, type ReportReason } from '@/types'
 import { showToast } from '@/utils/toast'
+import { useUpdateBlocker } from '@/composables/useUpdateGuard'
 
 const props = defineProps<{ open: boolean; placeId: string; initialReason?: ReportReason }>()
 const emit = defineEmits<{ close: [] }>()
@@ -69,6 +70,9 @@ const mutation = useMutation({
   },
   onError: (e) => showToast(errorMessage(e), 'danger'),
 })
+// Protect both the visible editor and any submission still in progress
+// after the modal has been dismissed.
+useUpdateBlocker(() => props.open || mutation.isPending.value)
 </script>
 
 <style scoped>

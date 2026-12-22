@@ -37,6 +37,7 @@ import { useLocationStore } from '@/stores/location'
 import type { FeatureKey, PlaceDetailView } from '@/types'
 import LocationNotice from './LocationNotice.vue'
 import { showToast } from '@/utils/toast'
+import { useUpdateBlocker } from '@/composables/useUpdateGuard'
 import FeatureChips from './FeatureChips.vue'
 import StarRating from './StarRating.vue'
 
@@ -79,6 +80,9 @@ const mutation = useMutation({
   },
   onError: (e) => showToast(errorMessage(e), 'danger'),
 })
+// Protect both the visible editor and any submission still in progress
+// after the modal has been dismissed.
+useUpdateBlocker(() => props.open || mutation.isPending.value)
 </script>
 
 <style scoped>

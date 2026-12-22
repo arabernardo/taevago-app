@@ -7,7 +7,6 @@ import App from './App.vue'
 import router from './router'
 import { appEnvironment } from './config/environment'
 import { queryDefaultsFor } from './config/queryDefaults'
-import { registerWebServiceWorker } from './services/pwa'
 
 import '@ionic/vue/css/core.css'
 import '@ionic/vue/css/normalize.css'
@@ -38,8 +37,5 @@ const app = createApp(App)
   })
   .use(router)
 
-router.isReady().then(() => {
-  app.mount('#app')
-  // The app remains usable even if offline setup is unavailable or fails.
-  void registerWebServiceWorker({ dev: import.meta.env.DEV, native: isNative })
-})
+// The app shell owns the single worker registration and update lifecycle.
+router.isReady().then(() => app.mount('#app'))

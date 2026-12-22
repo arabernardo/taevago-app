@@ -7,6 +7,7 @@ import { useLocationStore } from '@/stores/location'
 import { useSettingsStore } from '@/stores/settings'
 import type { PlaceView } from '@/types'
 import AddPlacePage from './AddPlacePage.vue'
+import { hasUpdateBlockers } from '@/composables/useUpdateGuard'
 
 const { gps, navigate, toast, mapReady } = vi.hoisted(() => ({
   gps: vi.fn(), navigate: vi.fn(), toast: vi.fn(), mapReady: { set: (_value: boolean) => {} },
@@ -93,6 +94,7 @@ describe('Add CR confirmed pin submission', () => {
     const name = root.querySelector<HTMLInputElement>('input[aria-label="Name"]')!
     name.value = 'Keep this draft'
     name.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(hasUpdateBlockers.value).toBe(true)
     button('Choose on map').click()
     await nextTick()
     button('Test map tap').click()
@@ -106,6 +108,7 @@ describe('Add CR confirmed pin submission', () => {
     await nextTick()
     expect(root.textContent).toContain('Pin: your current location')
     expect(name.value).toBe('Keep this draft')
+    expect(hasUpdateBlockers.value).toBe(true)
   })
 
   it('keeps the form draft and submits the confirmed pin with the actual GPS position', async () => {

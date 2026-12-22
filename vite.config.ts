@@ -15,7 +15,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [
       vue(),
-      // Build-only PWA; src/main.ts registers it explicitly on secure web origins.
+      // Build-only PWA; App.vue/usePWA register explicitly on secure web origins.
       // No worker in development or native WebViews.
       ...(command === 'build' ? [VitePWA({
         injectRegister: null,
@@ -29,6 +29,7 @@ export default defineConfig(({ command, mode }) => {
           globIgnores: ['favicon.ico', 'icons/*.png', 'manifest.webmanifest'],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
+          // B5 sends SKIP_WAITING only after an explicit safe user action.
           skipWaiting: false,
           navigateFallback: '/index.html',
           // Only app navigation routes, never API paths or arbitrary assets.

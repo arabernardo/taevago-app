@@ -46,7 +46,7 @@ try {
   assert.equal(doc.querySelector('link[rel="icon"]').getAttribute('href'), '/favicon.ico')
   assert.deepEqual(read('favicon.ico'), readFileSync(new URL('favicon.ico', publicDir)))
   assert.match(doc.querySelector('meta[name="viewport"]').getAttribute('content'), /viewport-fit=cover/)
-  // Registration is gated in main.ts/services/pwa.ts. Never enable an
+  // Registration is gated in usePWA/services/pwa.ts. Never enable an
   // injected registration script that could run in the native WebView.
   assert.ok(!doc.querySelector('script[src*="registerSW"]'))
   assert.ok(!existsSync(new URL('registerSW.js', dist)))
@@ -109,7 +109,8 @@ for (const file of readdirSync(new URL('assets/', dist), { recursive: true })) {
   }
 }
 assert.ok(!cached.has('icons/icon-1024.png'), 'Do not cache unused master artwork')
-assert.ok(claimed && cleaned, 'Expected cache cleanup and first activation')
+assert.equal(claimed, true, 'Missing clientsClaim in built sw.js; rebuild with npm run build before verification')
+assert.equal(cleaned, true, 'Missing cleanupOutdatedCaches in built sw.js; rebuild with npm run build before verification')
 assert.equal(routes.length, 1, 'Only app navigation fallback; no runtime caching')
 assert.equal(routes[0].handler, '/index.html')
 const matches = path => routes[0].options.allowlist.some(pattern => pattern.test(path))
@@ -123,6 +124,6 @@ assert.equal(skipCount, 0, 'Worker must wait on updates')
 messageHandler({ data: { type: 'OTHER' } })
 assert.equal(skipCount, 0)
 messageHandler({ data: { type: 'SKIP_WAITING' } })
-assert.equal(skipCount, 1, 'Explicit activation message is reserved for B5')
+assert.equal(skipCount, 1, 'Explicit activation message is required by B5')
 
 console.log(`PWA build verified: metadata, approved icons, HTML links, ${cached.size} local precache entries, app-route fallback, no runtime data caching or automatic registration/update activation.`)

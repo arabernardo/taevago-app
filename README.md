@@ -135,7 +135,7 @@ The generated PWA manifest references the 192/512 regular icons and the separate
 the master for native Android launcher assets in C6. Browser/PWA/Android visual
 checks are deferred to final acceptance.
 
-## PWA setup (B1–B4)
+## PWA setup (B1–B5)
 
 Use Node.js 22 or newer and reinstall from the branch lockfile after pulling
 new dependencies:
@@ -169,13 +169,29 @@ explicit offline freshness warning. Demo data and contributions remain local
 (best-effort browser storage); they are not verified live restroom data and
 are not synced to a server. No API/remote-map runtime cache or background sync.
 
-B5 adds controlled updates (no forced reload in B4), B6 covers HTTPS hosting
-and route fallback, and B7 verifies actual installation, offline cold launch
-and worker updates. `npm run verify:pwa` checks built cache inventory, known
-navigation routes and worker policy, not actual browser cache/lifecycle.
-For eventual B7 testing, use a production preview on its own localhost
-origin/port (or HTTPS deployment), load it online first and wait for the
-service worker to finish installing; the development preview is not a PWA.
+B5 observes waiting worker updates and checks on visible resume/reconnection
+and every 30 minutes while online/visible (one-minute cooldown). The update
+prompt is not shown on first installation, in the dev server, or in Capacitor.
+**Later** dismisses the current waiting version for this app session.
+**Update now** asks the installed update to take control and refreshes only
+after controller change, with an additional unsaved-work check. No forced
+refresh on a failed check/message or activation timeout.
+
+The prompt waits during Add CR, Emergency, unsaved cached form/pin drafts,
+rating/report dialogs and pending writes. If work begins during activation,
+the app asks again before refreshing after that work is resolved. Another
+tab's activation never automatically reloads this tab; already-loaded code
+can remain, but older lazy-loaded chunks may require a safe refresh.
+Browser-initiated reload/close is outside this protection.
+
+B6 covers HTTPS hosting and route fallback; B7 verifies actual installation,
+offline cold launch and the two-version update flow. `npm run verify:pwa`
+checks built cache inventory, known navigation routes and worker policy, not
+actual browser cache/lifecycle. Always run `npm run build` before verification;
+pulling source does not replace an old dist folder. For B7 use a production
+preview on its own localhost origin/port (or HTTPS deployment), initially
+load online, then serve a second distinct build at the same origin. The
+first B5 deployment must be loaded before its client can show update prompts.
 No paid provider or new account is required for this step.
 
 Review `npm audit` before public release. Do not use `npm audit fix --force`
