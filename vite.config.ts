@@ -40,6 +40,7 @@ export default defineConfig(({ command, mode }) => {
             /^\/tabs(?:\/(?:explore|add|profile))?\/?(?:\?.*)?$/,
             /^\/place\/[^/?]+\/?(?:\?.*)?$/,
             /^\/emergency\/?(?:\?.*)?$/,
+            /^\/(?:welcome|login|register)\/?(?:\?.*)?$/i,
           ],
           // No caching of live data, remote tiles, GPS requests or submissions.
           runtimeCaching: [],

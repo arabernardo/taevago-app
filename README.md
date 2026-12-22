@@ -299,4 +299,8 @@ See [database setup](supabase/README.md) for the versioned profiles migration an
 
 ### Auth state foundation (B5A.4)
 
-`src/services/auth.ts` wraps SDK session restoration, auth subscriptions, email/password registration/login and local signout. `src/stores/auth.ts` owns UI session state, safe error messages, single initialization and subscription cleanup. No screens or router are wired yet. Local session state is not server authorization; verification, callbacks, expiry, account-specific cache cleanup and route enforcement remain later B5A tasks. Run `npm run go:preview` to execute frontend verification; implementation environment lacks registry access.
+`src/services/auth.ts` wraps SDK session restoration, auth subscriptions, email/password registration/login and local signout. `src/stores/auth.ts` owns UI session state, safe error messages, single initialization and subscription cleanup. B5A.4 local verification accepted (6/6). Local session state is not server authorization; verification, callbacks, expiry, account-specific cache cleanup and route enforcement remain later B5A tasks. Run `npm run go:preview` to execute frontend verification; implementation environment lacks registry access.
+
+### Welcome preview (B5A.5)
+
+Open `/welcome` on the development or preview origin to inspect the account-first welcome page. Create an account and Log in lead to explicitly labeled temporary screens at `/register` and `/login`; B5A.6–7 replace these. There is no guest button. Existing demo startup remains `/tabs/explore` until B5A.10 enforces authentication; do not deploy this intermediate state. GPS startup/resume and app-update prompts are suppressed on the staged auth routes. Existing PWA launch route remains unchanged. Legal links wait for actual legal content. Run `npm run go:preview`; automated execution and visual acceptance pending.

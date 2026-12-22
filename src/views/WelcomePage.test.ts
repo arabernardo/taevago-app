@@ -1,0 +1,45 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, type App } from 'vue'
+import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
+import WelcomePage from './WelcomePage.vue'
+import AuthPreviewPage from './AuthPreviewPage.vue'
+import { isAuthPreviewRoute } from '@/config/authRoutes'
+
+vi.mock('@ionic/vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  const wrapper = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })
+  return { IonPage: wrapper, IonContent: wrapper, IonIcon: wrapper }
+})
+
+let app: App | undefined
+let root: HTMLElement | undefined
+afterEach(() => { app?.unmount(); root?.remove(); app = undefined; root = undefined })
+
+describe('account-first welcome preview', () => {
+  it.each([['Create an account', '/register'], ['Log in', '/login']])('links %s to %s without guest access', async (label, path) => {
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/welcome', component: WelcomePage },
+      { path: '/register', component: AuthPreviewPage, props: { mode: 'register' } },
+      { path: '/login', component: AuthPreviewPage, props: { mode: 'login' } },
+    ] })
+    await router.push('/welcome')
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({ render: () => h(RouterView) }).use(router)
+    app.mount(root)
+    const links = [...root.querySelectorAll('a')]
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/register', '/login'])
+    expect(root.querySelector('img')?.getAttribute('src')).toContain('icons/icon-192.png')
+    expect(root.querySelector('h1')?.textContent).toContain('When nature calls')
+    links.find(link => link.textContent?.trim() === label)?.click()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
+    await nextTick()
+    expect(root.textContent).toContain('Back to welcome')
+    expect(root.textContent).toContain('not available')
+  })
+  it('recognizes only staged public paths, not core or unknown routes', () => {
+    for (const path of ['/welcome', '/login/', '/REGISTER']) expect(isAuthPreviewRoute(path)).toBe(true)
+    for (const path of ['/', '/tabs/explore', '/emergency', '/register/unknown', '/auth/callback']) expect(isAuthPreviewRoute(path)).toBe(false)
+  })
+})
