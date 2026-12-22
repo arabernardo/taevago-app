@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
+import { requireRepositoryAccess } from '@/repositories/access'
 import { placeRepo, profileRepo, reviewRepo } from '@/repositories'
 import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
@@ -90,5 +91,5 @@ export function useDuplicateCheck(name: Readonly<Ref<string>>, pin: Readonly<Ref
 }
 
 export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => profileRepo.getMe() })
+  return useQuery({ queryKey: ['me', requireRepositoryAccess() ?? 'fixture'], queryFn: () => profileRepo.getMe() })
 }

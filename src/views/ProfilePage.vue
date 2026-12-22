@@ -10,10 +10,14 @@
       <div v-if="!me" class="empty-state"><ion-spinner name="crescent" /></div>
       <template v-else>
         <div class="head">
-          <div class="avatar">{{ me.displayName[0] }}</div>
-          <h2>{{ me.displayName }}</h2>
+          <div class="avatar">{{ displayName[0] }}</div>
+          <h2>{{ displayName }}</h2>
+          <p v-if="auth.user?.email_confirmed_at">Verified email</p>
+          <p v-if="auth.user?.email" class="account-email">{{ auth.user.email }}</p>
+          <p v-if="accountError" role="status">Account name unavailable. <button type="button" @click="reloadAccount()">Retry</button></p>
+          <p class="muted">Local demo contributions only — not shared or synced.</p>
           <ion-badge color="primary">{{ TRUST_LABEL[me.trustLevel] }}</ion-badge>
-          <p class="points">{{ me.points }} <small>points</small></p>
+          <p class="points">{{ me.points }} <small>demo points</small></p>
         </div>
 
         <ion-card>
@@ -43,7 +47,7 @@
             <ion-toggle v-model="settings.bypassProximity">Skip the 150 m rule<p class="muted">Turn off to test the "too far" error</p></ion-toggle>
           </ion-item>
           <ion-item button :detail="false" @click="reset">
-            <ion-label color="danger">Reset mock data</ion-label>
+            <ion-label color="danger">Reset my demo data</ion-label>
           </ion-item>
         </ion-list>
       </template>
@@ -58,19 +62,29 @@ import {
   IonBadge, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel, IonList, IonNote, IonPage,
   IonProgressBar, IonSpinner, IonTitle, IonToggle, IonToolbar,
 } from '@ionic/vue'
-import { useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { useMe } from '@/composables/queries'
 import { TRUST_LABEL } from '@/constants/labels'
 import { appEnvironment } from '@/config/environment'
 import { resetMockData } from '@/repositories'
 import { TRUST_THRESHOLDS } from '@/services/scoring'
+import { useAuthStore } from '@/stores/auth'
+import { readAccountProfile } from '@/services/profile'
 import { useSettingsStore } from '@/stores/settings'
 import { showToast } from '@/utils/toast'
 
 const settings = useSettingsStore()
 const qc = useQueryClient()
 const { data: me } = useMe()
+const auth = useAuthStore()
+const owner = computed(() => auth.user?.id ?? '')
+const { data: account, isError: accountError, refetch: reloadAccount } = useQuery({
+  queryKey: computed(() => ['account-profile', owner.value] as const),
+  queryFn: ({ queryKey: [, id] }) => readAccountProfile(id),
+  enabled: computed(() => auth.coreAllowed && !!owner.value), networkMode: 'online', retry: false,
+})
+const displayName = computed(() => account.value?.id === owner.value ? account.value.displayName : 'Tae Hero')
 
 const nextLevel = computed(() => {
   if (!me.value) return null
@@ -94,6 +108,7 @@ async function reset() {
 <style scoped>
 .head { text-align: center; padding: 24px 16px 8px; }
 .avatar { width: 72px; height: 72px; margin: 0 auto 8px; border-radius: 50%; background: var(--ion-color-primary); color: #fff; font-size: 2rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+ .account-email { overflow-wrap: anywhere; }
 h2 { margin: 0 0 6px; }
 .points { font-size: 2rem; font-weight: 800; margin: 8px 0 0; }
 .points small { font-size: 0.9rem; font-weight: 400; color: var(--ion-color-medium); }

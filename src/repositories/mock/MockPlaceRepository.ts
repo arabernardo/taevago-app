@@ -10,8 +10,9 @@ import { featureVerdict } from '@/services/scoring'
 import { nameSimilarity } from '@/services/text'
 import type { LatLng, NearbyQuery, NewPlaceInput, Place, PlaceDetailView, PlaceView } from '@/types'
 import type { PlaceRepository } from '../types'
-import { ME, clone, delay, mockConfig, newId } from './config'
+import { clone, delay, mockConfig, newId } from './config'
 import { getDb, saveDb } from './db'
+import { requireRepositoryAccess, assertRepositoryOwner } from '../access'
 
 export function assertNear(user: LatLng, target: LatLng): void {
   assertContributionProximity(user, target, mockConfig.bypassProximity)
@@ -24,9 +25,11 @@ export function maybeGoLive(place: Place): void {
 
 export class MockPlaceRepository implements PlaceRepository {
   async getNearby({ origin, radiusM, filters, sort }: NearbyQuery): Promise<PlaceView[]> {
+    const owner = requireRepositoryAccess()
     await delay()
+    assertRepositoryOwner(owner)
     const now = new Date()
-    const list = getDb()
+    const list = getDb(owner)
       .places.filter((p) => (p.status === 'live' || p.status === 'pending') && isGeographicCoordinate(p.location))
       .map((p) => toPlaceView(p, origin, now))
       .filter((p) => p.distanceM <= radiusM)
@@ -40,15 +43,19 @@ export class MockPlaceRepository implements PlaceRepository {
   }
 
   async getById(id: string, origin: LatLng | null): Promise<PlaceDetailView> {
+    const owner = requireRepositoryAccess()
     await delay()
-    const place = getDb().places.find((p) => p.id === id)
+    assertRepositoryOwner(owner)
+    const place = getDb(owner).places.find((p) => p.id === id)
     if (!place) throw new AppError('NOT_FOUND')
     return toPlaceView(place, origin)
   }
 
   async findPossibleDuplicates(location: LatLng, name: string): Promise<PlaceView[]> {
+    const owner = requireRepositoryAccess()
     await delay()
-    return getDb()
+    assertRepositoryOwner(owner)
+    return getDb(owner)
       .places.filter((p) => p.status !== 'hidden')
       .map((p) => toPlaceView(p, location))
       .filter((p) => p.distanceM <= DUPLICATE_RADIUS_M && (p.distanceM <= 20 || nameSimilarity(p.name, name) >= 0.3))
@@ -56,21 +63,27 @@ export class MockPlaceRepository implements PlaceRepository {
   }
 
   async create(input: NewPlaceInput, userLocation: LatLng): Promise<PlaceView> {
+    const owner = requireRepositoryAccess()
     await delay()
-    const db = getDb()
+    assertRepositoryOwner(owner)
+    const db = getDb(owner)
     assertNear(userLocation, input.location)
 
     const dayAgo = Date.now() - 86_400_000
-    const today = db.places.filter((p) => p.createdBy === ME.id && new Date(p.createdAt).getTime() > dayAgo).length
+    const today = db.places.filter((p) => p.createdBy === (owner ?? 'u_me') && new Date(p.createdAt).getTime() > dayAgo).length
     if (today >= MAX_NEW_PLACES_PER_DAY) throw new AppError('RATE_LIMIT')
 
     if (!input.notDuplicate) {
       const dupes = await this.findPossibleDuplicates(input.location, input.name)
+      assertRepositoryOwner(owner)
       if (dupes.length) throw new AppError('DUPLICATE')
     }
 
+    // Re-read after the nested async duplicate check; no writes to a detached DB.
+    assertRepositoryOwner(owner)
+    const currentDb = getDb(owner)
     const now = new Date().toISOString()
-    const trusted = db.me.trustLevel !== 'newcomer'
+    const trusted = currentDb.me.trustLevel !== 'newcomer'
     const place: Place = {
       id: newId('p'),
       name: input.name.trim(),
@@ -86,33 +99,35 @@ export class MockPlaceRepository implements PlaceRepository {
       features: Object.fromEntries(input.features.map((f) => [f, { yes: 1, total: 1 }])),
       ratingAvg: 0,
       ratingCount: 0,
-      createdBy: ME.id,
+      createdBy: (owner ?? 'u_me'),
       confirmedBy: [],
       lastConfirmedAt: null,
       createdAt: now,
     }
-    db.places.push(place)
-    db.me.points += POINTS.place
-    db.me.contributions.places++
-    saveDb()
+    currentDb.places.push(place)
+    currentDb.me.points += POINTS.place
+    currentDb.me.contributions.places++
+    saveDb(owner)
     return toPlaceView(place, userLocation)
   }
 
   async confirm(placeId: string, userLocation: LatLng): Promise<PlaceView> {
+    const owner = requireRepositoryAccess()
     await delay()
-    const db = getDb()
+    assertRepositoryOwner(owner)
+    const db = getDb(owner)
     const place = db.places.find((p) => p.id === placeId)
     if (!place) throw new AppError('NOT_FOUND')
     assertNear(userLocation, place.location)
-    if (place.createdBy === ME.id) throw new AppError('OWN_PLACE')
-    if (place.confirmedBy.includes(ME.id)) throw new AppError('ALREADY_CONFIRMED')
+    if (place.createdBy === (owner ?? 'u_me')) throw new AppError('OWN_PLACE')
+    if (place.confirmedBy.includes((owner ?? 'u_me'))) throw new AppError('ALREADY_CONFIRMED')
 
-    place.confirmedBy.push(ME.id)
+    place.confirmedBy.push((owner ?? 'u_me'))
     place.lastConfirmedAt = new Date().toISOString()
     maybeGoLive(place)
     db.me.points += POINTS.confirmation
     db.me.contributions.confirmations++
-    saveDb()
+    saveDb(owner)
     return toPlaceView(place, userLocation)
   }
 }

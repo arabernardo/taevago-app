@@ -26,3 +26,8 @@ export function guardRepository<T extends object>(repository: T): T {
     },
   })
 }
+
+/** Capture identity before an await and recheck immediately before touching data. */
+export function assertRepositoryOwner(owner: string | undefined): void {
+  if (requireRepositoryAccess() !== owner) throw new Error('Account changed during request.')
+}

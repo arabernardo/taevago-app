@@ -17,8 +17,8 @@ export const dataSource = appEnvironment.dataSource
 /** Reset is a developer action, not a normal repository capability. */
 export function resetMockData(): boolean {
   if (!appEnvironment.allowDevTools || dataSource !== 'mock') return false
-  requireRepositoryAccess()
-  resetDb()
+  const owner = requireRepositoryAccess()
+  resetDb(owner)
   return true
 }
 

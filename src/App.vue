@@ -20,10 +20,13 @@ import { isAuthPreviewRoute } from '@/config/authRoutes'
 import { useAuthStore } from '@/stores/auth'
 import { safeReturnPath } from '@/config/authAccess'
 import { useLocationStore } from '@/stores/location'
+import { clearMockMemory } from '@/repositories/mock/db'
+import { useFiltersStore } from '@/stores/filters'
 import { useSettingsStore } from '@/stores/settings'
 
 useSettingsStore() // applies only allowed developer settings to the mock layer
 const location = useLocationStore()
+const filters = useFiltersStore()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -61,6 +64,8 @@ onMounted(() => {
 })
 watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed, oldId]) => {
   if ((wasAllowed && !allowed) || id !== oldId) {
+    clearMockMemory()
+    filters.reset()
     location.clear()
     void queryClient.cancelQueries()
     queryClient.clear()

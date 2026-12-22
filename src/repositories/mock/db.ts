@@ -4,54 +4,45 @@ import type { Place, Profile, Report, Review } from '@/types'
 import { ME, clone } from './config'
 import { seedPlaces, seedReviews } from './seed'
 
-// Keep existing local development data; release/demo writes use a separate key.
 const KEY = appEnvironment.mode === 'development' ? 'taevago.mock.v1' : 'taevago.demo.v1'
+interface Db { places: Place[]; reviews: Review[]; reports: Report[]; me: Profile }
 
-interface Db {
-  places: Place[]
-  reviews: Review[]
-  reports: Report[]
-  me: Profile
+// Undefined is reserved for isolated legacy unit tests; runtime repositories
+// always capture the authenticated owner at the beginning of each operation.
+export function accountDbKey(owner?: string): string {
+  return owner === undefined ? KEY : KEY + '.account.' + encodeURIComponent(owner)
 }
-
-const freshMe = (): Profile => ({
-  id: ME.id,
-  displayName: 'Taevago User',
-  points: 20,
-  contributions: { places: 0, reviews: 2, confirmations: 0 },
-  trustLevel: 'newcomer',
+const seed = (owner?: string): Db => ({
+  places: clone(seedPlaces()), reviews: clone(seedReviews()), reports: [],
+  me: { id: owner ?? ME.id, displayName: owner ? 'Tae Hero' : 'Taevago User',
+    points: owner ? 0 : 20,
+    contributions: { places: 0, reviews: owner ? 0 : 2, confirmations: 0 }, trustLevel: 'newcomer' },
 })
-
-const seed = (): Db => ({ places: seedPlaces(), reviews: seedReviews(), reports: [], me: freshMe() })
-
-let db: Db | null = null
-
-function load(): Db | null {
-  try {
-    const raw = localStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as Db) : null
-  } catch {
-    return null
+const databases = new Map<string, Db>()
+export function getDb(owner?: string): Db {
+  const key = accountDbKey(owner)
+  let db = databases.get(key)
+  if (!db) {
+    try {
+      const raw = localStorage.getItem(key)
+      const parsed = raw ? JSON.parse(raw) as Db : null
+      if (parsed?.me.id === (owner ?? ME.id)) db = parsed
+    } catch { /* invalid or unavailable storage */ }
+    db ??= seed(owner)
+    databases.set(key, db)
   }
-}
-
-export function getDb(): Db {
-  if (!db) db = load() ?? seed()
   return db
 }
-
-export function saveDb(): void {
+export function saveDb(owner?: string): void {
+  const key = accountDbKey(owner)
+  const db = databases.get(key)
   if (!db) return
   const { contributions: c } = db.me
   db.me.trustLevel = trustLevelFor(c.places + c.reviews + c.confirmations)
-  try {
-    localStorage.setItem(KEY, JSON.stringify(clone(db)))
-  } catch {
-    /* storage full or unavailable: the mock still works in memory */
-  }
+  try { localStorage.setItem(key, JSON.stringify(clone(db))) } catch { /* memory only */ }
 }
-
-export function resetDb(): void {
-  db = seed()
-  saveDb()
+export function resetDb(owner?: string): void {
+  databases.set(accountDbKey(owner), seed(owner))
+  saveDb(owner)
 }
+export function clearMockMemory(): void { databases.clear() }

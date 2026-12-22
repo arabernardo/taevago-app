@@ -2,33 +2,38 @@ import { POINTS, REVIEW_COOLDOWN_DAYS } from '@/constants/rules'
 import { AppError } from '@/services/errors'
 import type { FeatureKey, LatLng, NewReviewInput, Review } from '@/types'
 import type { ReviewRepository } from '../types'
-import { ME, clone, delay, newId } from './config'
+import { clone, delay, newId } from './config'
 import { getDb, saveDb } from './db'
+import { requireRepositoryAccess, assertRepositoryOwner } from '../access'
 import { assertNear, maybeGoLive } from './MockPlaceRepository'
 
 export class MockReviewRepository implements ReviewRepository {
   async listByPlace(placeId: string): Promise<Review[]> {
+    const owner = requireRepositoryAccess()
     await delay()
-    return clone(getDb().reviews.filter((r) => r.placeId === placeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+    assertRepositoryOwner(owner)
+    return clone(getDb(owner).reviews.filter((r) => r.placeId === placeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
   }
 
   async create(input: NewReviewInput, userLocation: LatLng): Promise<Review> {
+    const owner = requireRepositoryAccess()
     await delay()
-    const db = getDb()
+    assertRepositoryOwner(owner)
+    const db = getDb(owner)
     const place = db.places.find((p) => p.id === input.placeId)
     if (!place) throw new AppError('NOT_FOUND')
     assertNear(userLocation, place.location)
 
     const cutoff = Date.now() - REVIEW_COOLDOWN_DAYS * 86_400_000
-    if (db.reviews.some((r) => r.placeId === place.id && r.userId === ME.id && new Date(r.createdAt).getTime() > cutoff)) {
+    if (db.reviews.some((r) => r.placeId === place.id && r.userId === (owner ?? 'u_me') && new Date(r.createdAt).getTime() > cutoff)) {
       throw new AppError('ALREADY_REVIEWED')
     }
 
     const review: Review = {
       id: newId('r'),
       placeId: place.id,
-      userId: ME.id,
-      userName: ME.name,
+      userId: (owner ?? 'u_me'),
+      userName: 'You',
       stars: input.stars,
       comment: input.comment?.trim() || undefined,
       featureVotes: input.featureVotes,
@@ -46,12 +51,12 @@ export class MockReviewRepository implements ReviewRepository {
       place.features[k] = stat
     }
     place.lastConfirmedAt = review.createdAt
-    if (place.createdBy !== ME.id && !place.confirmedBy.includes(ME.id)) place.confirmedBy.push(ME.id)
+    if (place.createdBy !== (owner ?? 'u_me') && !place.confirmedBy.includes((owner ?? 'u_me'))) place.confirmedBy.push((owner ?? 'u_me'))
     maybeGoLive(place)
 
     db.me.points += POINTS.review
     db.me.contributions.reviews++
-    saveDb()
+    saveDb(owner)
     return clone(review)
   }
 }
