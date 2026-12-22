@@ -289,7 +289,10 @@ printing rejected credentials. The SDK is pinned to 2.120.1 in the committed loc
 persistent sessions and automatic token refresh. Callback handling is deferred to the
 later auth steps. Production builds now require valid public configuration in `.env.local`
 or environment variables. Restart Vite after changes. Run `npm ci`, `npm run typecheck`,
-`npm test`, `npm run build`, and `npm run verify:pwa`. Full execution is pending local
-verification because the implementation environment cannot reach the npm registry.
+`npm test`, `npm run build`, and `npm run verify:pwa`. B5A.2 local verification passed (5/5 user checks).
 The existing app still uses local mock data and has no mandatory authentication;
 do not deploy it as an authenticated demo until B5A is complete.
+
+### Profiles (B5A.3)
+
+See [database setup](supabase/README.md) for the versioned profiles migration and rollback-only RLS test. Apply to the dedicated development project before authentication service integration. Database execution is pending owner verification.
