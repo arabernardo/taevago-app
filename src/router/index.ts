@@ -6,7 +6,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/tabs/explore' },
   { path: '/welcome', component: () => import('@/views/WelcomePage.vue') },
   { path: '/register', component: () => import('@/views/RegisterPage.vue') },
-  { path: '/login', component: () => import('@/views/AuthPreviewPage.vue'), props: { mode: 'login' } },
+  { path: '/login', component: () => import('@/views/LoginPage.vue') },
   {
     path: '/tabs/',
     component: () => import('@/views/TabsPage.vue'),

@@ -78,8 +78,10 @@ export const useAuthStore = defineStore('auth', () => {
   function login(email: string, password: string) {
     return run(async () => {
       if (session.value) throw new Error('Sign out before switching accounts')
-      await authService.login(email, password)
-      // Supabase auth events are the source of session changes.
+      const started = revision
+      const result = await authService.login(email, password)
+      // If no event arrived, use the SDK result; never overwrite a newer event.
+      if (!disposed && revision === started) applySession(result)
     }, 'Could not log in. Check your details and try again.')
   }
 

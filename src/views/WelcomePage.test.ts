@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, type App } from 'vue'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import WelcomePage from './WelcomePage.vue'
-import AuthPreviewPage from './AuthPreviewPage.vue'
+import LoginPage from './LoginPage.vue'
+vi.mock('@/services/auth', () => ({ authService: { subscribe: () => () => {}, restoreSession: async () => null } }))
 import RegisterPage from './RegisterPage.vue'
 import { createPinia } from 'pinia'
 import { isAuthPreviewRoute } from '@/config/authRoutes'
@@ -22,7 +23,7 @@ describe('account-first welcome preview', () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [
       { path: '/welcome', component: WelcomePage },
       { path: '/register', component: RegisterPage },
-      { path: '/login', component: AuthPreviewPage, props: { mode: 'login' } },
+      { path: '/login', component: LoginPage },
     ] })
     await router.push('/welcome')
     await router.isReady()
@@ -38,7 +39,7 @@ describe('account-first welcome preview', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
     await nextTick()
     expect(root.textContent).toContain('Back to welcome')
-    expect(root.textContent).toContain(path === '/register' ? 'Join Taevago' : 'not available')
+    expect(root.textContent).toContain(path === '/register' ? 'Join Taevago' : 'Welcome back!')
   })
   it('recognizes only staged public paths, not core or unknown routes', () => {
     for (const path of ['/welcome', '/login/', '/REGISTER']) expect(isAuthPreviewRoute(path)).toBe(true)
