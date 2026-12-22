@@ -16,7 +16,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
 | A6 — Emergency reliability | Implemented; automated verification passed (164/164); manual acceptance deferred |
 | A7 — Physical phone browser testing | Deferred to consolidated acceptance |
-| B — PWA and Vercel | B1–B5 implemented; automated update/offline checks passed; B6 next; manual acceptance deferred |
+| B — PWA and Vercel | B1–B5 implemented; automated update/offline checks passed; B5A.1 next (mandatory accounts before B6); manual acceptance deferred |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 | E — User guide with screenshots | Planned; capture during consolidated acceptance and finalize before release |
@@ -25,7 +25,7 @@ The original audit below is retained as historical context; the roadmap reflects
 
 - Keep Ionic Vue and TypeScript, with one shared codebase for web, PWA and Android.
 - Preserve existing design and functionality.
-- Target the Philippines initially; use Supabase eventually.
+- Target the Philippines initially; introduce Supabase Auth and profiles in B5A before Vercel; shared restroom data remains Phase D.
 - Support offline application loading, with internet required for live features.
 - Prioritize direct Android installation before Play Store publishing.
 - Retain mock data for development and explicitly labeled demos.
@@ -118,7 +118,7 @@ A viewport is the visible screen area. Responsive design adapts to screen sizes.
 | Critical for public release | Data is device-local; storage errors are silently ignored. | Use shared Supabase database and surface save failures; keep local preferences separately. | src/repositories/mock/db.ts, src/repositories/mock/config.ts, src/repositories/index.ts, src/composables/usePersistedRef.ts |
 | High | Dev tools expose fake GPS, proximity bypass and reset. | Restrict to development/demo and enforce rules server-side. | src/views/ProfilePage.vue, src/stores/settings.ts, src/repositories/mock/config.ts |
 | High | Missing hours mean 24/7; device timezone used. | Distinguish open, closed and unknown; use Philippine time, day-specific hours and refresh availability. | src/services/time.ts, src/services/placeView.ts, src/services/emergency.ts, src/types/index.ts, src/views/AddPlacePage.vue |
-| Critical for public release | Fixed mock identity and no real moderation. | Add authentication and moderation; allow anonymous browsing and emergency search. | src/repositories/mock/MockOthers.ts, src/repositories/mock/config.ts, src/repositories/index.ts, src/views/ProfilePage.vue, src/components/ReportModal.vue |
+| Critical for public release | Fixed mock identity and no real moderation. | Add mandatory authentication (B5A) and moderation (D5); this supersedes the original anonymous-browsing proposal. | src/repositories/mock/MockOthers.ts, src/repositories/mock/config.ts, src/repositories/index.ts, src/views/ProfilePage.vue, src/components/ReportModal.vue |
 
 GPS determines geographical position. The TypeScript non-null assertion (!) does not guarantee a value exists at runtime. An Android intent asks Android to perform an action such as opening Maps. Authentication verifies identity; moderation reviews inappropriate or incorrect content.
 
@@ -392,8 +392,38 @@ Files: vite.config.ts, src/main.ts, src/services/pwa.ts, src/composables/useNetw
 
 A composable is a reusable Vue function that shares behavior. A waiting service worker is a downloaded update that has not yet taken control of the app. No additional packages are needed. Updates are coordinated within each open app instance; a version activated in another tab can change its worker/cache before this tab refreshes, so old lazy-loaded chunks may be unavailable until the user safely reloads. No cross-tab draft syncing or server data migration is implemented.
 
+### B5A. Accounts and mandatory authentication (approved 2026-12-22)
+
+Decision: complete B5A before B6. Guests may access only Welcome, Login, Register, email verification/callback, password recovery/reset, Terms and Privacy. All core routes (Explore map/list, filters, Details, Emergency, directions, Add CR, reviews, confirmations, reports, points and Profile) require an authenticated account. No guest skip in deployed builds. Keep development-only test fixtures isolated; never ship an authentication bypass.
+
+- [ ] B5A.1 — Create a dedicated Supabase project on the Free plan, preferably a nearby Southeast Asia region if available. Enable email/password; configure localhost development URLs and decide email delivery/verification settings. Record public project URL and publishable key in ignored local configuration, never database password, secret/service-role key or OAuth client secret in frontend or Git. Project creation and dashboard configuration require owner access.
+- [ ] B5A.2 — Install compatible pinned Supabase JS SDK, configure public environment variables, shared client and validation. Fail closed in release if configuration is missing; mock restroom source is separate from real auth.
+- [ ] B5A.3 — Versioned profiles migration keyed to auth.users, minimal display name, timestamps, least-privilege RLS, no client-writable points/trust. Test isolation between two accounts.
+- [ ] B5A.4 — Auth service and Pinia store, initialization/loading/error states, auth event cleanup and test doubles.
+- [ ] B5A.5 — Branded Welcome screen with Create account and Log in; no guest access; accessible mobile/landscape UI.
+- [ ] B5A.6 — Registration with email, display name, password and confirmation; clear terms/privacy acknowledgement, minimal fields, password manager support, validation and safe errors. No phone number or required photo.
+- [ ] B5A.7 — Login with email/password, show/hide password, autofill, pending/error states and Google option when configured.
+- [ ] B5A.8 — Email verification, resend cooldown, confirmation/callback route, expired link recovery; do not unlock unverified accounts. Verify actual delivery and production redirect in B6; configure appropriate SMTP and rate limits before public signup.
+- [ ] B5A.9 — Forgot/reset password with non-enumerating responses, recovery callback, new password validation and expired-link recovery.
+- [ ] B5A.10 — Mandatory route guards, await auth initialization before rendering protected UI, sanitize internal return routes, guard deep links and repository actions; defer GPS until authenticated and needed. Update PWA navigation allowlist for public auth/legal routes without caching auth/API responses.
+- [ ] B5A.11 — Persistent sessions, refresh/expiry handling, auth event handling and safe account switching. Review web storage/XSS exposure; native secure storage and callback integration in C5. No repeated login for valid sessions.
+- [ ] B5A.12 — Profile reads the signed-in account; isolate demo local contributions by user ID and clear account-specific in-memory query caches, drafts and location state on logout/account switch. Never attribute old anonymous demo records to a real user automatically. Mock restroom data remains labeled; no shared production points yet.
+- [ ] B5A.13 — Logout and account deletion with confirmation, authenticated server-side deletion (no privileged key on client), reauthentication as appropriate and documented data retention/cleanup; revisit contribution retention in D5.
+- [ ] B5A.14 — Google OAuth via Supabase, configure Google credentials in provider dashboard only, allowlisted callback URLs, cancellation/error handling; test hosted redirects in B6 and system browser/PKCE native callback in C5.
+- [ ] B5A.15 — Offline session handling: previously authenticated users may use permitted local demo functionality with a still-valid session; no first-time offline signup/login, expired-session bypass, live-data promise or offline server writes. Revalidate on reconnect; fail closed when session cannot be established.
+- [ ] B5A.16 — Automated security and regression verification: initialization, protected routes, login/register/verification/recovery, session expiry, OAuth errors, user isolation, logout/deletion, no secret leakage, no auth response caching, update guard for auth forms/callbacks and prior A/B features. Run typecheck, tests, build and verify:pwa.
+- [ ] B5A.17 — Update README, environment template and acceptance checklist; document dashboard setup, redirect configuration, email limits and account lifecycle. Include real authentication screenshots in E. Manual acceptance remains consolidated except required owner/provider setup and integration smoke checks.
+
+Cost target remains PHP 0/month within free-tier terms and quotas, not guaranteed; check SMTP delivery, OAuth consent and hosting restrictions before release. Keep real accounts separate from local mock restroom data. B5A does not implement shared restroom records, real points, production moderation or server-side contribution rules.
+
+#### B5A consolidated acceptance
+- [ ] New email account, verification/resend, valid/invalid login, recovery/reset, Google success/cancel, duplicate signup and expired links; no GPS prompt before authentication.
+- [ ] Guest direct protected URLs and installed launch redirect to auth, successful login restores safe destination, valid session survives refresh/relaunch, logout/expiry locks all core routes, account switching never exposes prior user's data or drafts.
+- [ ] Two real test accounts verify profile RLS, account deletion, no privileged keys in built files, no cached auth responses, offline valid/expired session behavior and safe update prompt during authentication.
+- [ ] Mobile portrait/landscape, keyboard, accessibility, HTTPS email/OAuth callbacks (B6), native callback/secure storage (C5/C7); capture actual screenshots in E.
+
 ### B6. Deploy to Vercel
-- [ ] Use Vite framework, npm ci, npm run build, dist output and VITE_DATA_SOURCE=mock for the labeled demo.
+- [ ] Use Vite framework, npm ci, npm run build, dist output and VITE_DATA_SOURCE=mock for the authenticated labeled demo; B5A is a prerequisite. Set public Supabase configuration in Vercel and verify hosted email/OAuth redirects, recovery and mandatory route guards.
 - [ ] Create vercel.json with SPA routing fallback; verify src/router/index.ts.
 - [ ] Document deployment in README.md and .env.example.
 
@@ -460,6 +490,7 @@ Coarse location is approximate; fine location is more precise. Do not request ba
 | Network status | new src/composables/useNetwork.ts |
 | Hide PWA install prompt | new src/composables/usePWA.ts |
 | Disable native service worker registration | src/main.ts, vite.config.ts |
+| Native authentication | Supabase session storage, system browser OAuth/PKCE, app callback/deep links, email verification/recovery and logout; test emulator and device where available |
 
 Application lifecycle describes opening, closing, backgrounding and resuming an app.
 
@@ -486,21 +517,20 @@ APK is a directly installable Android package. AAB is an Android bundle intended
 
 ## 7. Phase D — Public release prerequisites
 
-Phases A–C can be completed using a labeled demo. Do not present mock locations as real restroom information.
+Phases A–C use a labeled demo; B5A introduces real mandatory accounts and profiles before B6. Shared restroom records remain Phase D. Do not present mock locations as real restroom information.
 
 ### D1. Shared Supabase data
-- [ ] Create src/services/supabase.ts.
+- [ ] Reuse the Supabase client and profiles foundation from B5A; extend for shared restroom data.
 - [ ] Implement src/repositories/supabase/SupabasePlaceRepository.ts, SupabaseReviewRepository.ts, SupabaseProfileRepository.ts and SupabaseReportRepository.ts.
-- [ ] Create supabase/migrations/ for places, profiles, reviews, feature_votes, confirmations and reports.
+- [ ] Create supabase/migrations/ for places, reviews, feature_votes, confirmations and reports; extend the existing B5A profiles migration as needed.
 - [ ] Update src/repositories/index.ts, src/repositories/types.ts, .env.example and package.json.
 - [ ] Consider PostGIS for efficient nearby searches.
 
 A database table organizes related records. A migration records database structure changes. PostGIS adds geographical search capabilities.
 
-### D2. Accounts
-- [ ] Create src/stores/auth.ts, src/services/auth.ts and src/views/LoginPage.vue.
-- [ ] Update src/router/index.ts, src/views/ProfilePage.vue, src/views/AddPlacePage.vue, src/components/RateModal.vue, src/components/ReportModal.vue and src/views/PlaceDetailPage.vue.
-- Allow anonymous Explore, emergency search, details and directions. Require login for contributions, reviews, confirmations, reports and points.
+### D2. Production account integration (authentication moved to B5A)
+- [ ] Reuse B5A mandatory authentication, profiles, recovery, logout and deletion; no anonymous core access.
+- [ ] Bind all shared repositories and server-side contribution rules to authenticated identities; enforce RLS on reads and writes, verify account isolation, deletion/retention and server-owned points/trust. Do not migrate mock contributions into production automatically.
 
 ### D3. Server-side rules
 - [ ] Enforce 150m proximity, daily limits, 30-day review cooldown, two distinct confirmations, points and trust levels.
@@ -529,7 +559,7 @@ User-generated content is information contributed by users.
 
 ### E1. Create the illustrated Taevago user guide
 - [ ] Create `docs/USER_GUIDE.md` with real, captioned screenshots saved under `docs/user-guide/screenshots/`; link the guide from README.md. Use plain language and step-by-step instructions for nontechnical phone users.
-- [ ] Cover opening the web app, PWA installation, direct Android APK installation (when available), location permission and what to do when GPS/connection is unavailable.
+- [ ] Cover opening the web app, mandatory registration/login, Google sign-in, verification/recovery, logout/account deletion, PWA installation, direct Android APK installation (when available), location permission and what to do when GPS/connection is unavailable.
 - [ ] Cover Explore map/list, map groups, radius, filters/recenter, TAE NA! emergency options and walking directions, restroom Details/scheduled open, closing soon, unknown and closed/access/verification status, rating, confirmation, reporting (including Something else), Add CR/GPS or map picker/duplicate check, Profile/points, offline behavior and help. Explain actual walking directions vs straight-line distance.
 - [ ] Include screenshots of the actual tested app in phone portrait, with selected landscape/Android permission or installation examples where helpful. Pair each screenshot with the relevant instruction and descriptive alt text; use callouts only when needed. No fabricated or conceptual screenshots.
 - [ ] Capture a labeled demo guide after A–C UI and installation flows stabilize during consolidated acceptance; refresh screenshots after Phase D changes for accounts/authentication, real data, moderation and privacy, before public release. Clearly distinguish demo data (not for real navigation) and actual verified data.
@@ -547,19 +577,20 @@ User-generated content is information contributed by users.
 | 1a | B3 icon design, favicon and reusable assets | Implemented; manifest wiring completed in B1–B2 |
 | 2 | Location and emergency reliability | Part of 2–3 days |
 | 2a | Real map, markers, location picker and navigation | 2–5 days (rough estimate) |
-| 3 | Deploy labeled demo and PWA | 1–2 days |
-| 4 | Generate and test Android APK | 1–3 days |
-| 5 | Supabase and authentication | 4–7 days |
-| 6 | Initial restroom data import and verification | Estimate after data audit |
-| 7 | Moderation and consolidated acceptance/release testing | 2–5 days (re-estimate based on deferred manual checks) |
-| 8 | Screenshot-based user guide and review (Phase E; capture during acceptance) | Roughly 0.5–1 day after UI stabilizes; update after production changes |
+| 3 | B5A — Supabase Auth, profiles and mandatory accounts | Re-estimate after provider setup |
+| 4 | Deploy authenticated labeled demo and PWA | 1–2 days |
+| 5 | Generate and test Android APK | 1–3 days |
+| 6 | Shared Supabase restroom data and production account integration | Re-estimate after schema design |
+| 7 | Initial restroom data import and verification | Estimate after data audit |
+| 8 | Moderation and consolidated acceptance/release testing | 2–5 days (re-estimate based on deferred manual checks) |
+| 9 | Screenshot-based user guide and review (Phase E; capture during acceptance) | Roughly 0.5–1 day after UI stabilizes; update after production changes |
 
 Original estimates (before moving real maps earlier): installable prototype roughly 4–8 working days; add approximately 2–5 days for the expanded A5 map work. Public MVP (minimum viable product, the smallest useful release): roughly 12–25 days. Estimates assume a solo developer and a successful baseline build; exclude verified restroom data collection, ongoing moderation, major dependency migration issues and Play approval.
 
 ### Final consolidated acceptance (user decision)
 
 - [ ] Execute deferred A5.1 checklist and A5.2–A6 feature checks.
-- [ ] Execute A7, B7 and C7 checks, plus all Phase D production-data, moderation and privacy checks as applicable to the intended release.
+- [ ] Execute B5A authentication acceptance, A7, B7 and C7 checks, plus all Phase D production-data, moderation and privacy checks as applicable to the intended release.
 - [ ] Verify icon rendering in the browser, PWA and Android launcher; repeat regression checks for previously accepted A1–A4.
 - [ ] Resolve failures and rerun affected tests before public release. Deferred manual checks are not treated as passed.
 - [ ] Capture/review actual screenshots and complete the versioned user guide (Phase E), with demo warnings and final instructions reflecting the tested build.
