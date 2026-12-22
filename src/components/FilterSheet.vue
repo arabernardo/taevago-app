@@ -23,7 +23,7 @@
       </ion-segment>
 
       <ion-list lines="none" class="toggles">
-        <ion-item><ion-toggle v-model="draft.openNow">Open now</ion-toggle></ion-item>
+        <ion-item><ion-toggle v-model="draft.openNow">Open now (scheduled)</ion-toggle></ion-item>
         <ion-item><ion-toggle v-model="draft.freeOnly">Free only</ion-toggle></ion-item>
       </ion-list>
 

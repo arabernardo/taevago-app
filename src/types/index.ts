@@ -27,11 +27,21 @@ export interface LocationFix {
   isMock: boolean
 }
 
-/** "HH:mm" 24h. A place with `hours: null` is open 24/7. Overnight ranges (22:00 to 06:00) are supported. */
-export interface OpeningHours {
+/** Philippine-local schedule. A missing day or null hours is unknown, not 24/7. */
+export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
+export type Weekday = (typeof WEEKDAYS)[number]
+export interface DailyHours {
   opensAt: string
   closesAt: string
 }
+export type OpeningHours = DailyHours
+  | { kind: 'always' }
+  | { kind: 'weekly'; days: Partial<Record<Weekday, DailyHours | 'closed'>> }
+
+export type Availability =
+  | { state: 'scheduled_open' }
+  | { state: 'closing_soon'; minutesUntilClose: number }
+  | { state: 'scheduled_closed' | 'unknown' | 'reported_closed' | 'unavailable' }
 
 /** "yes" of "total" reviewers said the place has this feature. */
 export interface FeatureStat {
@@ -56,7 +66,7 @@ export interface Place {
   ratingCount: number
   createdBy: string
   confirmedBy: string[]
-  lastConfirmedAt: string
+  lastConfirmedAt: string | null
   createdAt: string
 }
 
@@ -65,7 +75,8 @@ export interface PlaceView extends Place {
   distanceM: number
   /** Bayesian-smoothed rating (see services/scoring.ts) */
   score: number
-  isOpen: boolean
+  /** Snapshot of reported availability; screens re-evaluate the schedule as time changes. */
+  availability: Availability
   /** How many more confirmations a pending place needs before it goes live */
   confirmationsNeeded: number
 }

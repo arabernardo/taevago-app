@@ -10,6 +10,13 @@ npm run typecheck
 npm test
 npm run build
 ```
+After pulling a change that updates `package.json` or `package-lock.json`, stop
+the dev server, run `npm ci`, then restart it. If Vite reports
+`Failed to resolve import "@capacitor/app-launcher"` in
+`src/services/navigation.ts`, the locked dependency is already present:
+`npm ls @capacitor/app-launcher` should report 6.0.4. Reinstall from the current
+branch's lockfile rather than removing the import or upgrading Capacitor.
+
 Native shells (later): `npx cap add ios` / `npx cap add android`, then `npm run build && npx cap sync`.
 Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location permission before testing real GPS.
 
@@ -18,7 +25,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 |---|---|
 | Explore (interactive street map + list, filters, big TAE NA! button) | `src/views/ExplorePage.vue` |
 | Place details (feature votes, reviews, still here?, report) | `src/views/PlaceDetailPage.vue` |
-| Emergency mode (nearest open CR, next option, navigate) | `src/views/EmergencyPage.vue` |
+| Emergency mode (ranked possible CRs, next option, navigate) | `src/views/EmergencyPage.vue` |
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
 | Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
 
@@ -83,6 +90,31 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 - The style, TileJSON attribution and one Makati sample tile were fetched
   successfully during implementation. Browser/WebGL/mobile rendering and map
   gesture acceptance are deferred to the consolidated final tests.
+
+## Emergency reliability (A6)
+
+- Opening hours are interpreted in Philippine time (`Asia/Manila`), with
+  daily, overnight, explicit 24-hour and optional weekday-specific schedules.
+  A missing, invalid or ambiguous schedule is **Hours unknown**, never
+  automatically open 24 hours. Old saved null hours remain intact and are
+  treated as unknown; a fresh/reset demo has an explicitly reported 24-hour
+  sample at p7. New submissions have unknown hours/confirmation date.
+- Explore's **Open now (scheduled)** filter excludes unknown and closed
+  schedules. Cards, Details and emergency suggestions re-evaluate availability
+  as the shared clock changes, without GPS polling.
+- **TAE NA!** ignores Explore filters and searches up to 3 km straight-line.
+  It recommends up to five unique places in this order: scheduled open,
+  closing within 30 minutes, then unknown hours. Known closed and hidden
+  places and invalid locations do not qualify. Within each group, distance,
+  access restrictions, pending status, low ratings and missing or 30-day-old
+  confirmations influence ranking. The score is not a walking-distance estimate.
+- A suggestion is tied to the exact GPS origin used for the search. Before
+  opening directions the app rechecks fresh GPS, the selected suggestion and
+  the current schedule. Users can refresh, see details, advance to another
+  option or return to Explore when no option qualifies. The Google Maps handoff
+  is unchanged. Actual access, holiday exceptions, reliable opening-hour
+  collection and moderation of reports depend on future production data.
+  A reported schedule is never a live availability guarantee.
 
 ## Branding assets (B3)
 

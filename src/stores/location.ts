@@ -15,6 +15,8 @@ export const useLocationStore = defineStore('location', () => {
   const failure = shallowRef<LocationError | null>(null)
   const error = computed(() => failure.value?.message ?? null)
   const now = ref(Date.now())
+  // Shared minute tick for schedules; no additional device location request.
+  const clockMinute = computed(() => Math.floor(now.value / 60_000) * 60_000)
 
   // Refresh the age indicator, not the GPS. No continuous location polling.
   const clock = setInterval(() => { now.value = Date.now() }, 1000)
@@ -90,6 +92,6 @@ export const useLocationStore = defineStore('location', () => {
     void refresh()
   }, { flush: 'sync' })
 
-  return { fix, position, loading, error, contributionIssue, emergencyIssue, refresh, ensure,
+  return { fix, position, loading, error, contributionIssue, emergencyIssue, clockMinute, refresh, ensure,
     requireContributionPosition, requireEmergencyPosition }
 })

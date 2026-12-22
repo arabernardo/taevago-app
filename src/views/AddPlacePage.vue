@@ -102,7 +102,7 @@
         </ion-card>
 
         <div class="pad">
-          <p class="muted small">Photos (entrance or signage only) will be added together with moderation. As a newcomer your place shows as "Unverified" until 2 other people confirm it.</p>
+          <p class="muted small">Opening hours are unknown until a schedule is provided. Photos (entrance or signage only) will be added together with moderation. As a newcomer your place shows as "Unverified" until 2 other people confirm it.</p>
           <ion-button type="submit" expand="block" :disabled="!canSubmit">
             <ion-spinner v-if="mutation.isPending.value" name="dots" />
             <span v-else>Submit CR (+20 points)</span>

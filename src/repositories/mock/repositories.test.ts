@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewPlaceInput } from '@/types'
 import { MOCK_ORIGIN } from '@/services/location'
 import { offsetMeters } from '@/services/geo'
 import { defaultFilters } from '@/stores/filters'
 import { mockConfig } from './config'
-import { resetDb } from './db'
+import { getDb, resetDb } from './db'
+import { isScheduledOpen } from '@/services/time'
 import { MockPlaceRepository } from './MockPlaceRepository'
 import { MockReviewRepository } from './MockReviewRepository'
 
@@ -17,7 +18,30 @@ beforeEach(() => {
   resetDb()
 })
 
+afterEach(() => vi.useRealTimers())
+
 describe('MockPlaceRepository', () => {
+  it('includes unknown hours without filters, but Open now excludes them and scheduled closures', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-18T01:00:00Z'))
+    const every = await places.getNearby({ origin: MOCK_ORIGIN, radiusM: 2000, filters: defaultFilters(), sort: 'distance' })
+    expect(every.find(p => p.id === 'p9')?.availability.state).toBe('unknown')
+    expect(every.find(p => p.id === 'p1')?.availability.state).toBe('scheduled_closed')
+    const filtered = await places.getNearby({ origin: MOCK_ORIGIN, radiusM: 2000,
+      filters: { ...defaultFilters(), openNow: true }, sort: 'distance' })
+    expect(filtered.some(p => p.id === 'p7')).toBe(true)
+    expect(filtered.some(p => p.id === 'p9' || p.id === 'p1')).toBe(false)
+    expect(filtered.every(p => isScheduledOpen(p.availability))).toBe(true)
+  })
+
+  it('preserves persisted legacy null hours as unknown and does not reinterpret them as 24/7', async () => {
+    const old = getDb().places.find(p => p.id === 'p7')!
+    old.hours = null
+    const detail = await places.getById('p7', null)
+    expect(detail.availability.state).toBe('unknown')
+    expect(detail.hours).toBeNull()
+  })
+
   it('returns nearby places sorted by distance and hides closed ones', async () => {
     const list = await places.getNearby({ origin: MOCK_ORIGIN, radiusM: 2000, filters: defaultFilters(), sort: 'distance' })
     expect(list.length).toBeGreaterThan(5)
@@ -45,6 +69,8 @@ describe('MockPlaceRepository', () => {
     await expect(places.create({ ...input }, input.location)).rejects.toMatchObject({ code: 'DUPLICATE' })
     const created = await places.create({ ...input, notDuplicate: true }, input.location)
     expect(created.status).toBe('pending')
+    expect(created.availability.state).toBe('unknown')
+    expect(created.lastConfirmedAt).toBeNull()
   })
 
   it('stores the confirmed restroom pin separately from GPS and rejects a far pin even when marked as new', async () => {

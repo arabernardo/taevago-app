@@ -51,6 +51,7 @@ afterEach(() => {
   disposePinia(pinia)
   element.remove()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('GPS-aware queries', () => {
@@ -66,6 +67,24 @@ describe('GPS-aware queries', () => {
     expect(loc.error).toMatch(/permission was denied/)
     expect(detail.data.value?.id).toBe('p1')
     expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes the scheduled-open filter when the Philippine minute changes, without a new GPS request', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-18T09:59:50+08:00'))
+    gps.mockResolvedValue({ coords: { latitude: 14.5547, longitude: 121.0244, accuracy: 15 }, timestamp: Date.now() })
+    const { loc, nearby } = mountQueries(() => {
+      useSettingsStore().useMockLocation = false
+      useFiltersStore().filters.openNow = true
+      return { loc: useLocationStore(), nearby: useNearbyPlaces() }
+    })
+    await loc.refresh()
+    await vi.waitFor(() => expect(nearby.isSuccess.value).toBe(true))
+    expect(nearby.data.value?.some(p => p.id === 'p1')).toBe(false)
+    const count = gps.mock.calls.length
+    vi.setSystemTime(new Date('2026-12-18T10:00:00+08:00'))
+    await vi.waitFor(() => expect(nearby.data.value?.some(p => p.id === 'p1')).toBe(true), { timeout: 3000 })
+    expect(gps).toHaveBeenCalledTimes(count)
   })
 
   it('does not search emergency candidates without an accurate fresh fix', async () => {
@@ -84,6 +103,9 @@ describe('GPS-aware queries', () => {
     await vi.waitFor(() => expect(emergency.isSuccess.value).toBe(true))
     expect(read).toHaveBeenCalledTimes(1)
     expect(read.mock.calls[0][0].origin).toEqual({ lat: 14.5547, lng: 121.0244 })
+    expect(read.mock.calls[0][0].filters.openNow).toBe(false)
+    expect(emergency.data.value?.origin).toEqual(loc.position)
+    expect(emergency.data.value?.places.some(p => p.hours === null)).toBe(true)
   })
 })
 

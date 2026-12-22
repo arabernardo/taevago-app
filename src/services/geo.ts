@@ -10,10 +10,13 @@ export function isGeographicCoordinate(point: LatLng | null | undefined): point 
 
 /** Great-circle distance in meters. */
 export function haversineM(a: LatLng, b: LatLng): number {
+  // Map radius polygons intentionally keep longitude continuous across the
+  // dateline. Accept finite unwrapped longitudes here; validate stored pins separately.
+  if (![a, b].every(p => Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lng))) return NaN
   const dLat = toRad(b.lat - a.lat)
   const dLng = toRad(b.lng - a.lng)
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h))
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(Math.max(0, Math.min(1, h))))
 }
 
 /** Shift a point by dx meters east and dy meters north. */
@@ -33,6 +36,9 @@ export function deltaMeters(from: LatLng, to: LatLng): { dx: number; dy: number 
 }
 
 export function formatDistance(m: number): string {
-  if (m < 1000) return `${Math.round(m / 10) * 10 || 10} m`
+  if (!Number.isFinite(m) || m < 0) return 'Distance unavailable'
+  if (m === 0) return '0 m'
+  if (m < 10) return 'Under 10 m'
+  if (m < 1000) return `${Math.round(m / 10) * 10} m`
   return `${(m / 1000).toFixed(1)} km`
 }

@@ -3,7 +3,7 @@
 Repository: [arabernardo/taevago-app](https://github.com/arabernardo/taevago-app)  
 Reviewed commit: `f0789864de6a499f8a499525c10deafef59ed1f1`
 
-## Current progress — 2026-12-18
+## Current progress — 2026-12-22
 
 The original audit below is retained as historical context; the roadmap reflects subsequent decisions and user-reported acceptance results.
 
@@ -14,8 +14,8 @@ The original audit below is retained as historical context; the roadmap reflects
 | A3 — Mobile controls | Completed (A3 and A3.1.1 accepted by user) |
 | A4 — Environment settings | Completed (30/30 user acceptance checks) |
 | A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
-| A6 — Emergency reliability | Pending |
-| A7 — Physical phone browser testing | Pending |
+| A6 — Emergency reliability | Implemented; automated verification passed (164/164); manual acceptance deferred |
+| A7 — Physical phone browser testing | Deferred to consolidated acceptance |
 | B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
@@ -289,13 +289,20 @@ Files: src/services/navigation.ts, src/services/navigation.test.ts, src/componen
 
 Files: src/config/map.ts, src/config/queryDefaults.ts, src/main.ts, src/composables/useMap.ts, src/components/MapView.vue, src/views/AddPlacePage.vue, src/composables/useMap.test.ts, src/components/MapView.test.ts, src/views/AddPlacePage.test.ts, src/composables/queries.test.ts, README.md. Existing ExplorePage.vue and EmergencyPage.vue remain independent of the renderer; the shared query configuration enables their local searches offline. No new packages or paid map service.
 
-### A6. Emergency reliability (0.5–1 day)
-- [x] External directions implemented in A5.6 (src/services/navigation.ts and WalkingDirectionsButton.vue); preserve this behavior while improving emergency recommendations.
-- [ ] Improve estimates, opening hours and ranking: src/services/geo.ts, src/services/time.ts, src/services/placeView.ts, src/services/emergency.ts.
-- [ ] Update emergency/detail screens and add tests in src/services/services.test.ts.
-- [ ] Show unknown availability explicitly and avoid promising that a restroom is open.
+### A6. Emergency reliability (implemented; manual acceptance deferred)
+- [x] Preserve A5.6 external Google Maps walking directions. Handle zero, very small, invalid and antipodal straight-line distances correctly while preserving unwrapped map-radius longitude calculations. Do not fabricate walking time.
+- [x] Interpret reported schedules in Philippine time (Asia/Manila), not the device timezone. Support legacy daily ranges, overnight ranges including previous weekday/week boundary, explicit 24-hour opening, optional weekday-specific ranges with explicit closed days, and unknown/malformed hours. Unknown, scheduled open, closing within 30 minutes, scheduled closed, reported closed and unavailable are distinct states. Missing hours and ambiguous equal opening/closing times are unknown. A closed/hidden place status overrides its schedule.
+- [x] Preserve existing local data without migration/reset: legacy null hours now mean unknown; only the explicit sample p7 in new/reset seed data uses a 24-hour declaration. New submissions start with unknown hours and confirmation date; creation timestamps are not evidence of confirmation. Legacy synthetic creation-as-confirmation values are treated conservatively. Display shared availability labels on Explore cards, Details and Emergency; show that reported hours do not guarantee access.
+- [x] Open now (scheduled) excludes unknown and closed places and re-evaluates at Philippine minute boundaries using the existing clock; no new GPS polling. Emergency searches the wider 3 km radius independently of Explore filters and map tiles, includes unknown/closed-schedule candidates in the query, then computes current eligibility. Rank up to five unique candidates: scheduled open first, closing within 30 minutes second, unknown hours last as clearly labeled alternatives. Exclude scheduled/reported closed, hidden, invalid or out-of-radius locations. Keep access penalties (free 0, paid 50, key 100, customers-only 150), pending +100 and sufficiently low-rated +150; add +150 for missing or at least 30-day-old confirmations. These are internal ranking units, not walking distance or time. Break ties by actual distance and ID.
+- [x] Bind emergency results to their exact GPS origin, preserve a chosen eligible candidate during schedule updates, drop ineligible candidates, and recheck actual clock, fresh/accurate GPS, result origin and candidate coordinates immediately before directions. Refresh/next/Details/Explore options remain available; no claim of a guaranteed open restroom. Retain all demo warnings and offline local data behavior.
+- [x] Resolve the user-reported Vite missing App Launcher import: confirm package.json and package-lock.json already specify 6.0.4, clean npm ci installs it, Vite development transform resolves the import, and production build succeeds. Add recovery instructions to README; no dependency changes.
+- [x] Typecheck, production build and 164/164 automated tests (140 previous + 15 net service tests + 2 repository + 1 minute-refresh query + 6 emergency/detail interaction tests).
+- [ ] Consolidated manual acceptance: verify Philippine-time schedule even with a different device timezone, daily/overnight/weekday/24-hour boundaries, unknown hours on new and older saved records, closing-soon warning, closed/hidden exclusion, scheduled-open filter and updates at time boundaries. Verify ranking by distance, access, pending/low ratings and freshness, unknown fallback, next/refresh/no results, GPS denied/coarse/stale or changed while opening directions, status changes while on screen, confirmation/date and demo labels, details/rating/report/Add CR regressions, offline search, external navigation on web/PWA/Android, and portrait/landscape layout. Verify clean npm ci after pulling dependency changes.
+- Limits: schedule supports one interval per day, not holidays, split shifts or live closures. Entering, verifying and correcting real schedules and moderating closure reports remain D4/D5 (do not assume a report has automatically changed a place's status).
 
-### A7. Phone testing (2–4 hours)
+Files: src/types/index.ts, src/constants/rules.ts, src/services/geo.ts, src/services/time.ts, src/services/placeView.ts, src/services/emergency.ts, src/stores/location.ts, src/composables/queries.ts, src/repositories/mock/MockPlaceRepository.ts, src/repositories/mock/seed.ts, src/components/PlaceCard.vue, src/components/FilterSheet.vue, src/views/EmergencyPage.vue, src/views/PlaceDetailPage.vue, src/views/AddPlacePage.vue, src/services/services.test.ts, src/repositories/mock/repositories.test.ts, src/composables/queries.test.ts, src/views/WalkingDirections.test.ts, README.md. No new dependencies or paid routing.
+
+### A7. Phone testing (2–4 hours; deferred to consolidated acceptance)
 
 ```bash
 npm run dev -- --host 0.0.0.0
@@ -486,7 +493,7 @@ Row Level Security (RLS) controls which database records a user can read or modi
 - [ ] Evaluate importing public toilet locations from OpenStreetMap using Overpass API (a geographic data query service).
 - [ ] Import in controlled batches rather than querying public servers on each app opening; comply with ODbL licensing and attribution, track provenance and deduplicate.
 - [ ] Store locations in Supabase after D1; distinguish unverified imports from community-verified locations. Do not assume hours, cleanliness or access.
-- [ ] Support user submissions and moderation.
+- [ ] Support user submissions and moderation, including collecting and correcting reported opening schedules, exceptions and access details; preserve explicit unknown availability until reliable data exists.
 - Files: supabase/migrations/, proposed import script under scripts/, src/repositories/supabase/, src/types/index.ts.
 - Consider paid in-app walking routing only if needed after launch.
 
@@ -503,7 +510,7 @@ User-generated content is information contributed by users.
 ### E1. Create the illustrated Taevago user guide
 - [ ] Create `docs/USER_GUIDE.md` with real, captioned screenshots saved under `docs/user-guide/screenshots/`; link the guide from README.md. Use plain language and step-by-step instructions for nontechnical phone users.
 - [ ] Cover opening the web app, PWA installation, direct Android APK installation (when available), location permission and what to do when GPS/connection is unavailable.
-- [ ] Cover Explore map/list, map groups, radius, filters/recenter, TAE NA! emergency options and walking directions, restroom Details/open/access/verified status, rating, confirmation, reporting (including Something else), Add CR/GPS or map picker/duplicate check, Profile/points, offline behavior and help. Explain actual walking directions vs straight-line distance.
+- [ ] Cover Explore map/list, map groups, radius, filters/recenter, TAE NA! emergency options and walking directions, restroom Details/scheduled open, closing soon, unknown and closed/access/verification status, rating, confirmation, reporting (including Something else), Add CR/GPS or map picker/duplicate check, Profile/points, offline behavior and help. Explain actual walking directions vs straight-line distance.
 - [ ] Include screenshots of the actual tested app in phone portrait, with selected landscape/Android permission or installation examples where helpful. Pair each screenshot with the relevant instruction and descriptive alt text; use callouts only when needed. No fabricated or conceptual screenshots.
 - [ ] Capture a labeled demo guide after A–C UI and installation flows stabilize during consolidated acceptance; refresh screenshots after Phase D changes for accounts/authentication, real data, moderation and privacy, before public release. Clearly distinguish demo data (not for real navigation) and actual verified data.
 - [ ] Keep credentials, personal GPS coordinates, identifying information and unrelated notifications out of screenshots. Use a controlled test/demo account and test location. Record build/version, verification date and screenshot platform; re-capture after material UI changes.

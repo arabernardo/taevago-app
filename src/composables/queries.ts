@@ -7,6 +7,9 @@ import { LocationError } from '@/services/location'
 import type { LatLng } from '@/types'
 import type { DuplicateResult } from '@/services/contributionPin'
 import { isGeographicCoordinate } from '@/services/geo'
+import { EMERGENCY_RADIUS_M } from '@/constants/rules'
+import type { EmergencyResult } from '@/services/emergency'
+import { availabilityAt, isScheduledOpen } from '@/services/time'
 
 function requireOrigin(origin: LatLng | null): LatLng {
   if (!origin) throw new LocationError('unavailable', 'Get your current location first.')
@@ -17,7 +20,7 @@ export function useNearbyPlaces() {
   const loc = useLocationStore()
   const f = useFiltersStore()
   return useQuery({
-    queryKey: computed(() => ['places', 'nearby', loc.position, f.radiusM, { ...f.filters }, f.sort] as const),
+    queryKey: computed(() => ['places', 'nearby', loc.position, f.radiusM, { ...f.filters }, f.sort, f.filters.openNow ? loc.clockMinute : null] as const),
     queryFn: ({ queryKey: [, , origin, radiusM, filters, sort] }) =>
       placeRepo.getNearby({ origin: requireOrigin(origin), radiusM, filters, sort }),
     enabled: computed(() => !!loc.position),
@@ -25,27 +28,28 @@ export function useNearbyPlaces() {
     placeholderData: (previous, query) => {
       const origin = query?.queryKey[2]
       return origin && loc.position && origin.lat === loc.position.lat && origin.lng === loc.position.lng
-        ? previous : undefined
+        ? previous?.filter(p => !f.filters.openNow || isScheduledOpen(availabilityAt(p, new Date(loc.clockMinute)))) : undefined
     },
   })
 }
 
-/** Emergency mode ignores the user's filters: it looks wider and only wants places open right now. */
+/** Include unknown-hours and currently closed schedules so ranking can re-evaluate without losing alternatives. */
 export function useEmergencyCandidates() {
   const loc = useLocationStore()
   return useQuery({
     queryKey: computed(() => ['places', 'emergency', loc.position] as const),
-    queryFn: ({ queryKey: [, , origin] }) => {
+    queryFn: async ({ queryKey: [, , origin] }): Promise<EmergencyResult> => {
       const current = loc.requireEmergencyPosition()
       if (!origin || current.lat !== origin.lat || current.lng !== origin.lng) {
         throw new LocationError('stale', 'Your location changed. Refresh the search.')
       }
-      return placeRepo.getNearby({
+      const places = await placeRepo.getNearby({
         origin,
-        radiusM: 3000,
-        filters: { openNow: true, freeOnly: false, features: [], minScore: 0 },
+        radiusM: EMERGENCY_RADIUS_M,
+        filters: { openNow: false, freeOnly: false, features: [], minScore: 0 },
         sort: 'distance',
       })
+      return { origin: { ...origin }, places }
     },
     enabled: computed(() => !loc.emergencyIssue),
     staleTime: 0,

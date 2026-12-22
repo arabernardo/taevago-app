@@ -47,7 +47,7 @@ const rows: Seed[] = [
   },
   {
     id: 'p7', name: '24/7 Convenience Store CR', type: 'other', access: 'needs_key', location: at(140, -70),
-    locationHint: 'Ask the cashier for the key', hours: null, status: 'live',
+    locationHint: 'Ask the cashier for the key', hours: { kind: 'always' }, status: 'live',
     features: { bidet: { yes: 5, total: 7 }, tissue: { yes: 0, total: 5 }, gender_neutral: { yes: 4, total: 4 } },
     ratingAvg: 4.1, ratingCount: 14, seen: 1,
   },

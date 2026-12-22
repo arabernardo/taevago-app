@@ -4,6 +4,8 @@ import {
 import { AppError } from '@/services/errors'
 import { assertContributionProximity } from '@/services/contributionPin'
 import { toPlaceView } from '@/services/placeView'
+import { isGeographicCoordinate } from '@/services/geo'
+import { isScheduledOpen } from '@/services/time'
 import { featureVerdict } from '@/services/scoring'
 import { nameSimilarity } from '@/services/text'
 import type { LatLng, NearbyQuery, NewPlaceInput, Place, PlaceDetailView, PlaceView } from '@/types'
@@ -25,10 +27,10 @@ export class MockPlaceRepository implements PlaceRepository {
     await delay()
     const now = new Date()
     const list = getDb()
-      .places.filter((p) => p.status === 'live' || p.status === 'pending')
+      .places.filter((p) => (p.status === 'live' || p.status === 'pending') && isGeographicCoordinate(p.location))
       .map((p) => toPlaceView(p, origin, now))
       .filter((p) => p.distanceM <= radiusM)
-      .filter((p) => !filters.openNow || p.isOpen)
+      .filter((p) => !filters.openNow || isScheduledOpen(p.availability))
       .filter((p) => !filters.freeOnly || p.access === 'free')
       .filter((p) => filters.features.every((f) => featureVerdict(p.features[f]) === 'yes'))
       .filter((p) => p.score >= filters.minScore)
@@ -86,7 +88,7 @@ export class MockPlaceRepository implements PlaceRepository {
       ratingCount: 0,
       createdBy: ME.id,
       confirmedBy: [],
-      lastConfirmedAt: now,
+      lastConfirmedAt: null,
       createdAt: now,
     }
     db.places.push(place)

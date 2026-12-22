@@ -1,24 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick, type App } from 'vue'
+import { createApp, nextTick, reactive, type App } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { walkingDirectionsUrl } from '@/services/navigation'
 import type { PlaceView } from '@/types'
 import EmergencyPage from './EmergencyPage.vue'
 import PlaceDetailPage from './PlaceDetailPage.vue'
 
-const { native, openUrl, loc, refetch } = vi.hoisted(() => ({
+const { native, openUrl, loc, refetch, fixtures } = vi.hoisted(() => ({
   native: vi.fn(), openUrl: vi.fn(),
   loc: {
     position: null as { lat: number; lng: number } | null,
     emergencyIssue: null as string | null, contributionIssue: null as string | null,
-    loading: false, requireEmergencyPosition: vi.fn(), refresh: vi.fn(), ensure: vi.fn(),
+    loading: false, clockMinute: 0, requireEmergencyPosition: vi.fn(), refresh: vi.fn(), ensure: vi.fn(),
   },
   refetch: vi.fn(),
+  fixtures: { places: [] as PlaceView[], detail: null as PlaceView | null },
 }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: native } }))
 vi.mock('@capacitor/app-launcher', () => ({ AppLauncher: { openUrl } }))
 vi.mock('@capacitor/geolocation', () => ({ Geolocation: { getCurrentPosition: vi.fn() } }))
-vi.mock('@/stores/location', () => ({ useLocationStore: () => loc }))
+vi.mock('@/stores/location', async () => {
+  const { reactive } = await import('vue')
+  const store = reactive(loc)
+  return { useLocationStore: () => store }
+})
 vi.mock('@/utils/toast', () => ({ showToast: vi.fn() }))
 vi.mock('@/components/DemoNotice.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/LocationNotice.vue', () => ({ default: { render: () => null } }))
@@ -27,16 +32,11 @@ vi.mock('@/components/ReportModal.vue', () => ({ default: { render: () => null }
 vi.mock('@/components/StarRating.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/composables/queries', async () => {
   const { ref } = await import('vue')
-  const place = (id: string, distanceM: number, lat: number) => ({
-    id, name: `Sample ${id}`, type: 'public', access: 'free', status: 'live', distanceM,
-    location: { lat, lng: 121.0244 }, hours: null, isOpen: true, ratingCount: 0,
-    features: {}, score: 0, lastConfirmedAt: '2026-12-01T12:00:00Z',
-  }) as PlaceView
   return {
-    usePlace: () => ({ data: ref(place('first', 100, 14.555)), isLoading: ref(false), isError: ref(false) }),
+    usePlace: () => ({ data: ref(fixtures.detail), isLoading: ref(false), isError: ref(false) }),
     useReviews: () => ({ data: ref([]) }),
     useEmergencyCandidates: () => ({
-      data: ref([place('first', 100, 14.555), place('second', 200, 14.556)]),
+      data: ref({ origin: { lat: 14.5547, lng: 121.0244 }, places: fixtures.places }),
       isLoading: ref(false), isFetching: ref(false), isError: ref(false), refetch,
     }),
   }
@@ -63,7 +63,21 @@ let root: HTMLElement
 let client: QueryClient
 const first = { lat: 14.555, lng: 121.0244 }
 const second = { lat: 14.556, lng: 121.0244 }
+function sample(id: string, distanceM: number, location: PlaceView['location'], hours: PlaceView['hours'] = { kind: 'always' }): PlaceView {
+  return { id, name: `Sample ${id}`, type: 'public', access: 'free', status: 'live', distanceM, location,
+    hours, availability: { state: 'unknown' }, ratingCount: 0, ratingAvg: 0, features: {}, score: 3.5,
+    lastConfirmedAt: '2026-12-17T12:00:00Z', createdAt: '2026-12-01T12:00:00Z', confirmedBy: ['someone'],
+    createdBy: 'other', confirmationsNeeded: 0, source: 'user' }
+}
+function byText(label: string) {
+  return [...root.querySelectorAll('button')].find(button => button.textContent?.includes(label))!
+}
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-18T01:00:00Z'))
+  fixtures.places = [sample('first', 100, first), sample('second', 200, second)]
+  fixtures.detail = sample('first', 100, first, null)
+  reactive(loc).clockMinute = Date.now()
   root = document.createElement('div')
   document.body.append(root)
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -80,6 +94,7 @@ afterEach(() => {
   app = undefined
   client.clear()
   root.remove()
+  vi.useRealTimers()
 })
 function mount(detail = false) {
   app = detail ? createApp(PlaceDetailPage, { id: 'first' }) : createApp(EmergencyPage)
@@ -96,6 +111,8 @@ describe('Directions on both restroom screens', () => {
     loc.emergencyIssue = 'Location permission denied'
     mount(true)
     expect(root.textContent).toContain('Distance unavailable')
+    expect(root.textContent).toContain('Hours unknown')
+    expect(root.textContent).not.toContain('Open 24 hours')
     expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(first))
     expect(root.textContent).not.toContain('min walk')
     expect(loc.requireEmergencyPosition).not.toHaveBeenCalled()
@@ -125,5 +142,72 @@ describe('Directions on both restroom screens', () => {
     directionsControl().click()
     await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith({ url: walkingDirectionsUrl(first) }))
     expect(loc.requireEmergencyPosition).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Emergency availability and result reliability', () => {
+  it('shows explicitly unknown fallback when every reported schedule is closed', () => {
+    fixtures.places = [sample('closed', 100, first, { opensAt: '10:00', closesAt: '18:00' }),
+      sample('unknown', 200, second, null)]
+    mount()
+    expect(root.textContent).toContain('Sample unknown')
+    expect(root.textContent).toContain('Opening hours are unknown')
+    expect(root.textContent).not.toContain('Suggested open CR')
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(second))
+  })
+
+  it('excludes closed choices and offers refresh and Explore when nothing qualifies', () => {
+    fixtures.places = [sample('closed', 100, first, { opensAt: '10:00', closesAt: '18:00' })]
+    mount()
+    expect(root.textContent).toContain('No suitable restroom options')
+    expect(byText('Search again')).toBeDefined()
+    expect(byText('Back to Explore')).toBeDefined()
+    expect(directionsControl()).toBeNull()
+  })
+
+  it('blocks a previously displayed candidate that closes before the next clock update', async () => {
+    fixtures.places = [sample('first', 100, first, { opensAt: '08:00', closesAt: '09:01' }),
+      sample('unknown', 200, second, null)]
+    mount()
+    expect(root.textContent).toContain('Closes in ~1 min')
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(first))
+    vi.setSystemTime(new Date('2026-12-18T01:01:00Z'))
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    directionsControl().dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(root.textContent).toContain('This suggestion has changed')
+    reactive(loc).clockMinute = Date.now()
+    await nextTick()
+    expect(root.textContent).toContain('Sample unknown')
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(second))
+  })
+
+  it('keeps the chosen next candidate when the schedule clock advances and it remains eligible', async () => {
+    mount()
+    byText('Not this one, show next').click()
+    await nextTick()
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(second))
+    vi.setSystemTime(new Date('2026-12-18T01:01:00Z'))
+    reactive(loc).clockMinute = Date.now()
+    await nextTick()
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(second))
+    expect(root.textContent).toContain('2 of 2')
+  })
+
+  it('rejects a valid GPS fix belonging to a different search origin at the moment of opening', () => {
+    mount()
+    loc.requireEmergencyPosition.mockReturnValueOnce({ lat: 14.6, lng: 121.0244 })
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    directionsControl().dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(loc.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('shows reported closure in Details even when hours say open', () => {
+    fixtures.detail = { ...sample('closed', 100, first), status: 'closed' }
+    mount(true)
+    expect(root.textContent).toContain('Reported closed')
+    expect(root.textContent).not.toContain('Scheduled open')
   })
 })

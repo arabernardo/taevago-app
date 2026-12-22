@@ -28,10 +28,11 @@
             <span v-else class="muted">Not enough ratings yet. Be the first to rate it!</span>
           </div>
           <div class="badges">
-            <ion-badge :color="place.isOpen ? 'success' : 'medium'">{{ place.isOpen ? 'Open now' : 'Closed now' }}</ion-badge>
+            <ion-badge :color="availabilityColor(availability)">{{ availabilityLabel(availability) }}</ion-badge>
             <ion-badge color="tertiary">{{ accessText }}</ion-badge>
             <ion-badge v-if="place.status === 'pending'" color="warning">Unverified</ion-badge>
           </div>
+          <p class="availability-note">Reported hours are not live availability. Check access before going.</p>
         </div>
 
         <ion-card v-if="place.status === 'pending'" color="warning" class="notice">
@@ -41,9 +42,9 @@
         </ion-card>
 
         <ion-list inset lines="full">
-          <ion-item><ion-icon slot="start" :icon="timeOutline" /><ion-label>{{ formatHours(place.hours) }}</ion-label></ion-item>
+          <ion-item><ion-icon slot="start" :icon="timeOutline" /><ion-label>{{ formatHours(place.hours, scheduleNow) }}</ion-label></ion-item>
           <ion-item v-if="place.locationHint"><ion-icon slot="start" :icon="locationOutline" /><ion-label class="ion-text-wrap">{{ place.locationHint }}</ion-label></ion-item>
-          <ion-item><ion-icon slot="start" :icon="checkmarkDoneOutline" /><ion-label>Last confirmed {{ timeAgo(place.lastConfirmedAt) }}</ion-label></ion-item>
+          <ion-item><ion-icon slot="start" :icon="checkmarkDoneOutline" /><ion-label>{{ confirmationLabel(place, scheduleNow) }}</ion-label></ion-item>
         </ion-list>
 
         <p class="section-title">What reviewers say</p>
@@ -116,9 +117,9 @@ import { placeRepo } from '@/repositories'
 import { errorMessage } from '@/services/errors'
 import { formatDistance, haversineM, isGeographicCoordinate } from '@/services/geo'
 import { featureVerdict, hasEnoughRatings } from '@/services/scoring'
-import { formatHours, timeAgo } from '@/services/time'
+import { availabilityAt, availabilityColor, availabilityLabel, confirmationLabel, formatHours, timeAgo } from '@/services/time'
 import { useLocationStore } from '@/stores/location'
-import { FEATURE_KEYS, type FeatureKey, type FeatureStat, type ReportReason } from '@/types'
+import { FEATURE_KEYS, type Availability, type FeatureKey, type FeatureStat, type ReportReason } from '@/types'
 import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ id: string }>()
@@ -128,6 +129,11 @@ onIonViewWillEnter(() => loc.ensure())
 const qc = useQueryClient()
 const { data: place, isLoading, isError } = usePlace(idRef)
 const { data: reviews } = useReviews(idRef)
+const scheduleNow = computed(() => {
+  void loc.clockMinute
+  return new Date()
+})
+const availability = computed<Availability>(() => place.value ? availabilityAt(place.value, scheduleNow.value) : { state: 'unknown' })
 const distanceM = computed(() => place.value && isGeographicCoordinate(place.value.location) && loc.position && !loc.emergencyIssue
   ? Math.round(haversineM(loc.position, place.value.location)) : null)
 
@@ -172,6 +178,8 @@ const confirm = useMutation({
 .hero { padding: 16px 16px 4px; }
 h1 { margin: 0 0 4px; font-size: 1.4rem; }
 .score-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.availability-note { margin: 8px 0 0; font-size: 0.8rem; color: var(--ion-color-medium-shade); }
+.badges ion-badge { white-space: normal; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .notice { margin: 12px 16px 0; }
 .emoji { font-size: 1.2rem; }
