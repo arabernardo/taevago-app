@@ -53,7 +53,7 @@ function onPageShow(event: PageTransitionEvent) {
 }
 function onOnline() { void auth.reconcileSession(true) }
 function onStorage(event: StorageEvent) {
-  if (event.key === 'taevago.recovery.pending' || event.key === null) void auth.reconcileSession()
+  if (event.key === 'taevago.recovery.pending' || event.key?.startsWith('taevago.deleted.') || event.key === null) void auth.reconcileSession()
 }
 onMounted(() => {
   if (canUseLocation()) void location.ensure()
@@ -71,7 +71,7 @@ watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed
     queryClient.clear()
   }
   if (!allowed && !isAuthPreviewRoute(route.path)) {
-    void router.replace({ path: '/login', query: { returnTo: safeReturnPath(route.path) } })
+    void router.replace(auth.status === 'signed-out' ? '/welcome' : { path: '/login', query: { returnTo: safeReturnPath(route.path) } })
   }
   if (allowed && !isAuthPreviewRoute(route.path)) void location.ensure()
 }, { flush: 'pre' })

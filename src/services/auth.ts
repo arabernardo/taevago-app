@@ -55,6 +55,13 @@ export const authService = {
     const { error } = await getSupabaseClient().auth.updateUser({ password })
     if (error) throw error
   },
+  async deleteAccount(accessToken: string, password: string) {
+    const { data, error } = await getSupabaseClient().functions.invoke('delete-account', {
+      headers: { Authorization: 'Bearer ' + accessToken },
+      body: { password, confirmation: 'DELETE' },
+    })
+    if (error || data?.deleted !== true) throw new Error('Account deletion failed')
+  },
   async logout() {
     const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' })
     if (error) throw error

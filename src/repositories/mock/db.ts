@@ -46,3 +46,16 @@ export function resetDb(owner?: string): void {
   saveDb(owner)
 }
 export function clearMockMemory(): void { databases.clear() }
+
+/** Delete only this account's demo records on this origin, in both modes. */
+export function removeAccountDemoData(owner: string): boolean {
+  if (!owner) return false
+  const suffix = '.account.' + encodeURIComponent(owner)
+  let removed = true
+  for (const prefix of ['taevago.mock.v1', 'taevago.demo.v1']) {
+    const key = prefix + suffix
+    databases.delete(key)
+    try { localStorage.removeItem(key) } catch { removed = false }
+  }
+  return removed
+}

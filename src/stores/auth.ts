@@ -3,6 +3,8 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { Session } from '@supabase/supabase-js'
 import { authService } from '@/services/auth'
 import { markRecovery, hasRecoveryMarker, clearRecoveryMarker, RECOVERY_WINDOW_MS, validateNewPassword } from '@/config/passwordRecovery'
+import { isDeletedAccount, markDeletedAccount } from '@/config/deletedAccounts'
+import { removeAccountDemoData } from '@/repositories/mock/db'
 import { eligibleSession } from '@/config/authAccess'
 import type { AuthStatus, RegistrationInput } from '@/types/auth'
 
@@ -26,9 +28,12 @@ export const useAuthStore = defineStore('auth', () => {
   let reconciliation: Promise<void> | undefined
   let lastCheck = -Infinity
   const timer = setInterval(tickSession, 1000)
-  const coreAllowed = computed(() => status.value === 'signed-in' && !busy.value && eligibleSession(session.value, recoveryPending.value, clock.value))
+  const deletedIds = new Set<string>()
+  const accountManaging = ref(false)
+  function deleted(id: string | undefined) { return !!id && (deletedIds.has(id) || isDeletedAccount(id)) }
+  const coreAllowed = computed(() => status.value === 'signed-in' && (!busy.value || accountManaging.value) && !deleted(session.value?.user.id) && eligibleSession(session.value, recoveryPending.value, clock.value))
   function canAccessCore() {
-    return status.value === 'signed-in' && !busy.value && eligibleSession(session.value, recoveryPending.value || hasRecoveryMarker())
+    return status.value === 'signed-in' && !busy.value && !deleted(session.value?.user.id) && eligibleSession(session.value, recoveryPending.value || hasRecoveryMarker())
   }
   let unsubscribe: (() => void) | undefined
   let initialization: Promise<void> | undefined
@@ -78,6 +83,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function applySession(value: Session | null) {
     clock.value = Date.now()
+    if (deleted(value?.user.id)) value = null
     session.value = value
     status.value = value ? 'signed-in' : 'signed-out'
     if (!value) {
@@ -241,14 +247,38 @@ export const useAuthStore = defineStore('auth', () => {
     }, 'Could not finish password reset. Try again or request a new link.')
   }
 
-  function logout() {
-    return run(async () => {
+  async function deleteAccount(password: string, confirmation: string) {
+    if (confirmation !== 'DELETE' || !password || !canAccessCore() || navigator.onLine === false) throw new Error('Deletion unavailable')
+    const owner = session.value!.user.id
+    accountManaging.value = true
+    try {
+      return await run(async () => {
+        const current = readSession()
+        if (!current || current.user.id !== owner || !eligibleSession(current, recoveryPending.value || hasRecoveryMarker())) throw new Error('Account changed')
+        await authService.deleteAccount(current.access_token, password)
+        deletedIds.add(owner)
+        const marked = markDeletedAccount(owner)
+        const cleaned = removeAccountDemoData(owner)
+        // Do not sign out a different account that arrived during deletion.
+        if (!disposed && readSession()?.user.id === owner) {
+          try { await authService.logout() } catch { /* server deletion already succeeded */ }
+          if (readSession()?.user.id === owner) applySession(null)
+        }
+        return { localCleanupComplete: marked && cleaned }
+      }, 'Could not delete account. Check your password or try again later.')
+    } finally { accountManaging.value = false }
+  }
+
+  async function logout() {
+    if (busy.value) throw new Error('Authentication is busy.')
+    accountManaging.value = true
+    try { await run(async () => {
       await authService.logout()
       if (!disposed) {
         clearRecoveryMarker()
         applySession(null)
       }
-    }, 'Could not log out. Please try again.')
+    }, 'Could not log out. Please try again.') } finally { accountManaging.value = false }
   }
 
   onScopeDispose(() => {
@@ -262,5 +292,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore, sessionChecking, reconcileSession,
     initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil, resetCooldownUntil,
-    recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery }
+    recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery, deleteAccount, accountManaging }
 })

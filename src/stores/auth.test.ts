@@ -5,7 +5,7 @@ import type { AuthListener } from '@/types/auth'
 const service = vi.hoisted(() => ({
   subscribe: vi.fn(), restoreSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
   exchangeConfirmationCode: vi.fn(), resendConfirmation: vi.fn(),
-  requestPasswordReset: vi.fn(), updatePassword: vi.fn(),
+  requestPasswordReset: vi.fn(), updatePassword: vi.fn(), deleteAccount: vi.fn(),
 }))
 vi.mock('@/services/auth', () => ({ authService: service }))
 import { useAuthStore } from './auth'
@@ -294,5 +294,43 @@ describe('explicit recovery marker cleanup', () => {
     await store.initialize()
     expect(store.session).toBeNull()
     expect(localStorage.getItem('taevago.recovery.pending')).toBe('1')
+  })
+})
+
+describe('account deletion', () => {
+  const verified = { ...session, access_token: 'token', user: { ...session.user, email_confirmed_at: '2026-12-22' } }
+  beforeEach(() => localStorage.removeItem('taevago.deleted.a'))
+  afterEach(() => localStorage.removeItem('taevago.deleted.a'))
+  it('requires explicit confirmation and an eligible session', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore(); await store.initialize()
+    await expect(store.deleteAccount('password', 'delete')).rejects.toThrow()
+    expect(service.deleteAccount).not.toHaveBeenCalled()
+  })
+  it('removes only the deleted account data after server success', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    service.deleteAccount.mockResolvedValue(undefined)
+    service.logout.mockResolvedValue(undefined)
+    localStorage.setItem('taevago.demo.v1.account.a', 'demo-a')
+    localStorage.setItem('taevago.demo.v1.account.b', 'demo-b')
+    const store = useAuthStore(); await store.initialize()
+    await expect(store.deleteAccount('password', 'DELETE')).resolves.toEqual({ localCleanupComplete: true })
+    expect(service.deleteAccount).toHaveBeenCalledWith('token', 'password')
+    expect(localStorage.getItem('taevago.demo.v1.account.a')).toBeNull()
+    expect(localStorage.getItem('taevago.demo.v1.account.b')).toBe('demo-b')
+    expect(store.canAccessCore()).toBe(false)
+    listener('SIGNED_IN', verified)
+    expect(store.canAccessCore()).toBe(false)
+    localStorage.removeItem('taevago.demo.v1.account.b')
+  })
+  it('retains local data on server rejection', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    service.deleteAccount.mockRejectedValue(new Error('private detail'))
+    const store = useAuthStore(); await store.initialize()
+    localStorage.setItem('taevago.demo.v1.account.a', 'demo-a')
+    await expect(store.deleteAccount('bad', 'DELETE')).rejects.toThrow('Could not delete account')
+    expect(localStorage.getItem('taevago.demo.v1.account.a')).toBe('demo-a')
+    expect(store.canAccessCore()).toBe(true)
+    localStorage.removeItem('taevago.demo.v1.account.a')
   })
 })
