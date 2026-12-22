@@ -47,6 +47,7 @@
             <button class="primary" type="submit" :disabled="submitting || auth.busy">{{ submitting ? 'Creating account…' : 'Create account' }}</button>
           </fieldset>
         </form>
+        <GoogleSignIn v-if="!completed" :disabled="submitting" />
         <p v-if="!completed" class="footer">Already have an account? <router-link to="/login">Log in</router-link></p>
       </main>
     </ion-content>
@@ -57,6 +58,7 @@
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { reactive, ref, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
+import GoogleSignIn from '@/components/GoogleSignIn.vue'
 import { useAuthStore } from '@/stores/auth'
 import { validateRegistration, type RegistrationFields, type RegistrationErrors } from '@/config/registration'
 

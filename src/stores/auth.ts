@@ -5,6 +5,7 @@ import { authService } from '@/services/auth'
 import { markRecovery, hasRecoveryMarker, clearRecoveryMarker, RECOVERY_WINDOW_MS, validateNewPassword } from '@/config/passwordRecovery'
 import { isDeletedAccount, markDeletedAccount } from '@/config/deletedAccounts'
 import { removeAccountDemoData } from '@/repositories/mock/db'
+import { clearGoogleAttempt, rememberGoogleAttempt, takeGoogleAttempt } from '@/config/googleAuth'
 import { eligibleSession } from '@/config/authAccess'
 import type { AuthStatus, RegistrationInput } from '@/types/auth'
 
@@ -161,6 +162,33 @@ export const useAuthStore = defineStore('auth', () => {
     }, 'Could not log in. Check your details and try again.')
   }
 
+  function startGoogleSignIn(destination: unknown) {
+    return run(async () => {
+      if (session.value || recoveryPending.value || navigator.onLine === false) throw new Error('Google sign-in unavailable')
+      rememberGoogleAttempt(destination)
+      try { return await authService.googleSignIn() }
+      catch (cause) { clearGoogleAttempt(); throw cause }
+    }, 'Could not start Google sign-in. Try again.')
+  }
+
+  function completeGoogleSignIn(code: string | null) {
+    return run(async () => {
+      const destination = takeGoogleAttempt()
+      if (!destination || !code || session.value || recoveryPending.value || navigator.onLine === false) throw new Error('Google sign-in unavailable')
+      const started = revision
+      const result = await authService.exchangeConfirmationCode(code)
+      if (!disposed && revision === started) applySession(result)
+      const current = readSession()
+      if (!result || !current || current.user.id !== result.user.id ||
+          !eligibleSession(current, recoveryPending.value || hasRecoveryMarker()) ||
+          deleted(current.user.id) ||
+          !current.user.identities?.some(identity => identity.provider === 'google')) {
+        throw new Error('Invalid Google session')
+      }
+      return destination
+    }, 'Could not complete Google sign-in. Try again.')
+  }
+
   function register(input: RegistrationInput) {
     return run(async () => {
       if (session.value) throw new Error('Sign out before registering')
@@ -292,5 +320,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore, sessionChecking, reconcileSession,
     initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil, resetCooldownUntil,
-    recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery, deleteAccount, accountManaging }
+    recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery, deleteAccount, accountManaging, startGoogleSignIn, completeGoogleSignIn }
 })

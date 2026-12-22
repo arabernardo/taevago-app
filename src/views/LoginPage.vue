@@ -34,11 +34,12 @@
             <button class="primary" type="submit" :disabled="submitting || auth.busy">{{ submitting ? 'Logging in…' : 'Log in' }}</button>
           </fieldset>
         </form>
+        <GoogleSignIn v-if="auth.status === 'signed-out'" :disabled="submitting" />
         <p v-if="!auth.hasSession"><router-link to="/forgot-password">Forgot password?</router-link></p>
         <p v-if="!auth.hasSession"><router-link to="/verify-email">Need another confirmation email?</router-link></p>
         <p v-if="failure" role="alert" class="error">{{ failure }}</p>
         <p v-if="!auth.hasSession" class="footer">New to Taevago? <router-link to="/register">Create an account</router-link></p>
-        <p class="preview-note">Development preview — use a verified test account. Google sign-in is coming in a later authentication step.</p>
+        <p class="preview-note">Development preview — use a verified test account.</p>
       </main>
     </ion-content>
   </ion-page>
@@ -48,6 +49,7 @@
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
+import GoogleSignIn from '@/components/GoogleSignIn.vue'
 import { useAuthStore } from '@/stores/auth'
 import { safeReturnPath } from '@/config/authAccess'
 import { validateLogin, type LoginFields, type LoginErrors } from '@/config/login'

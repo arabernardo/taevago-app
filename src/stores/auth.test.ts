@@ -5,10 +5,11 @@ import type { AuthListener } from '@/types/auth'
 const service = vi.hoisted(() => ({
   subscribe: vi.fn(), restoreSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
   exchangeConfirmationCode: vi.fn(), resendConfirmation: vi.fn(),
-  requestPasswordReset: vi.fn(), updatePassword: vi.fn(), deleteAccount: vi.fn(),
+  requestPasswordReset: vi.fn(), updatePassword: vi.fn(), deleteAccount: vi.fn(), googleSignIn: vi.fn(),
 }))
 vi.mock('@/services/auth', () => ({ authService: service }))
 import { useAuthStore } from './auth'
+import { rememberGoogleAttempt, clearGoogleAttempt } from '@/config/googleAuth'
 
 let pinia: Pinia
 let listener: AuthListener
@@ -332,5 +333,36 @@ describe('account deletion', () => {
     expect(localStorage.getItem('taevago.demo.v1.account.a')).toBe('demo-a')
     expect(store.canAccessCore()).toBe(true)
     localStorage.removeItem('taevago.demo.v1.account.a')
+  })
+})
+
+describe('Google OAuth', () => {
+  const verified = { ...session, user: { ...session.user, email_confirmed_at: '2026-12-22', identities: [{ provider: 'google' }] } } as Session
+  beforeEach(clearGoogleAttempt)
+  afterEach(clearGoogleAttempt)
+  it('starts a signed-out Google attempt', async () => {
+    service.googleSignIn.mockResolvedValue('https://example.test/authorize')
+    const store = useAuthStore()
+    await expect(store.startGoogleSignIn('/emergency')).resolves.toBe('https://example.test/authorize')
+    expect(service.googleSignIn).toHaveBeenCalledOnce()
+  })
+  it('exchanges a Google callback and retains the session', async () => {
+    rememberGoogleAttempt('/tabs/profile')
+    service.exchangeConfirmationCode.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await expect(store.completeGoogleSignIn('code')).resolves.toBe('/tabs/profile')
+    expect(store.canAccessCore()).toBe(true)
+    expect(service.logout).not.toHaveBeenCalled()
+  })
+  it('rejects callback without local attempt', async () => {
+    const store = useAuthStore()
+    await expect(store.completeGoogleSignIn('code')).rejects.toThrow()
+    expect(service.exchangeConfirmationCode).not.toHaveBeenCalled()
+  })
+  it('rejects cancellation without exchanging code', async () => {
+    rememberGoogleAttempt('/tabs/explore')
+    const store = useAuthStore()
+    await expect(store.completeGoogleSignIn(null)).rejects.toThrow()
+    expect(service.exchangeConfirmationCode).not.toHaveBeenCalled()
   })
 })

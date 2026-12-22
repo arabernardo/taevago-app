@@ -33,6 +33,21 @@ export const authService = {
     if (error) throw error
     return { needsEmailVerification: !data.session }
   },
+  async googleSignIn() {
+    const { data, error } = await getSupabaseClient().auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: new URL('/auth/google-callback', window.location.origin).href,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: 'select_account' },
+      },
+    })
+    if (error || !data.url) throw new Error('Google sign-in unavailable')
+    const url = new URL(data.url)
+    if (url.protocol !== 'https:' || url.origin !== new URL(import.meta.env.VITE_SUPABASE_URL).origin ||
+        url.pathname !== '/auth/v1/authorize') throw new Error('Invalid authorization destination')
+    return url.href
+  },
   async resendConfirmation(email: string) {
     const { error } = await getSupabaseClient().auth.resend({
       type: 'signup', email: email.trim(),

@@ -9,6 +9,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/forgot-password', component: () => import('@/views/ForgotPasswordPage.vue') },
   { path: '/reset-password', component: () => import('@/views/ResetPasswordPage.vue') },
   { path: '/verify-email', component: () => import('@/views/VerifyEmailPage.vue') },
+  { path: '/auth/google-callback', component: () => import('@/views/GoogleCallbackPage.vue') },
   { path: '/auth/callback', component: () => import('@/views/AuthCallbackPage.vue') },
   {
     path: '/tabs/',

@@ -42,7 +42,7 @@ describe('account-first welcome preview', () => {
     expect(root.textContent).toContain(path === '/register' ? 'Join Taevago' : 'Welcome back!')
   })
   it('recognizes only staged public paths, not core or unknown routes', () => {
-    for (const path of ['/welcome', '/login/', '/REGISTER', '/forgot-password', '/reset-password', '/verify-email', '/auth/callback']) expect(isAuthPreviewRoute(path)).toBe(true)
+    for (const path of ['/welcome', '/login/', '/REGISTER', '/forgot-password', '/reset-password', '/verify-email', '/auth/callback', '/auth/google-callback']) expect(isAuthPreviewRoute(path)).toBe(true)
     for (const path of ['/', '/tabs/explore', '/emergency', '/register/unknown', '/auth/unknown']) expect(isAuthPreviewRoute(path)).toBe(false)
   })
 })

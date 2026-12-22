@@ -15,7 +15,7 @@ export function installAuthGuard(router: Router, auth: AuthGate) {
     await auth.initialize()
     const path = to.path.toLowerCase().replace(/\/$/, '') || '/'
     // Never redirect callbacks before their single-use code is processed.
-    if (path === '/auth/callback' || path === '/reset-password') return true
+    if (path === '/auth/callback' || path === '/auth/google-callback' || path === '/reset-password') return true
     if (auth.recoveryPending) {
       if (path === '/login') return true
       return { path: '/login', replace: true }
