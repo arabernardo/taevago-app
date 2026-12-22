@@ -45,6 +45,16 @@ export const authService = {
     if (error) throw error
     return data.session
   },
+  async requestPasswordReset(email: string) {
+    const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: new URL('/reset-password', window.location.origin).href,
+    })
+    if (error) throw error
+  },
+  async updatePassword(password: string) {
+    const { error } = await getSupabaseClient().auth.updateUser({ password })
+    if (error) throw error
+  },
   async logout() {
     const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' })
     if (error) throw error

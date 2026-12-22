@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { Session } from '@supabase/supabase-js'
 import { authService } from '@/services/auth'
+import { markRecovery, hasRecoveryMarker, clearRecoveryMarker, RECOVERY_WINDOW_MS, validateNewPassword } from '@/config/passwordRecovery'
 import type { AuthStatus, RegistrationInput } from '@/types/auth'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -11,6 +12,10 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref('')
   const recoveryPending = ref(false)
   const verificationCooldownUntil = ref(0)
+  const resetCooldownUntil = ref(0)
+  const recoveryReady = ref(false)
+  let recoveryUserId = ''
+  let recoveryDeadline = 0
   const user = computed(() => session.value?.user ?? null)
   // A local session is UI state, not proof of server authorization.
   // B5A.10/11/15 will enforce verification, expiry and offline route policy.
@@ -28,7 +33,13 @@ export const useAuthStore = defineStore('auth', () => {
   function applySession(value: Session | null) {
     session.value = value
     status.value = value ? 'signed-in' : 'signed-out'
-    if (!value) recoveryPending.value = false
+    if (!value) {
+      recoveryPending.value = false
+      recoveryReady.value = false
+      recoveryUserId = ''
+      recoveryDeadline = 0
+      clearRecoveryMarker()
+    } else if (hasRecoveryMarker()) recoveryPending.value = true
   }
 
   function initialize(): Promise<void> {
@@ -46,7 +57,11 @@ export const useAuthStore = defineStore('auth', () => {
           if (disposed) return
           if (event === 'INITIAL_SESSION' && revision !== started) return
           revision++
-          if (event === 'PASSWORD_RECOVERY') recoveryPending.value = true
+          if (event === 'PASSWORD_RECOVERY') {
+            recoveryPending.value = true
+            try { markRecovery() } catch { /* remain blocked in memory */ }
+          }
+          if (recoveryUserId && value?.user.id !== recoveryUserId) recoveryReady.value = false
           applySession(value)
         })
         const restored = await authService.restoreSession()
@@ -125,6 +140,55 @@ export const useAuthStore = defineStore('auth', () => {
     }, 'Could not complete email confirmation. Try logging in or request another email.')
   }
 
+  function requestPasswordReset(email: string) {
+    return run(async () => {
+      if (session.value || Date.now() < resetCooldownUntil.value) throw new Error('Reset unavailable')
+      resetCooldownUntil.value = Date.now() + 60_000
+      // Same response for accepted and rejected provider requests to avoid account enumeration.
+      try { await authService.requestPasswordReset(email) } catch { /* neutral response */ }
+    }, 'Could not request reset. Please try again later.')
+  }
+
+  function beginPasswordRecovery(code: string) {
+    return run(async () => {
+      if (session.value) throw new Error('Sign out before recovery')
+      const started = revision
+      // Persist a non-secret lock before the SDK can persist a recovery session.
+      markRecovery()
+      recoveryPending.value = true
+      try {
+        const result = await authService.exchangeConfirmationCode(code)
+        if (!disposed && revision === started) applySession(result)
+        const current = readSession()
+        if (!result || !current || result.user.id !== current.user.id ||
+            !current.user.email_confirmed_at || !current.expires_at ||
+            current.expires_at <= Date.now() / 1000) throw new Error('Invalid recovery session')
+        recoveryPending.value = true
+        recoveryUserId = current.user.id
+        recoveryDeadline = Date.now() + RECOVERY_WINDOW_MS
+        recoveryReady.value = true
+      } catch (cause) {
+        if (!readSession()) { clearRecoveryMarker(); recoveryPending.value = false }
+        throw cause
+      }
+    }, 'Could not open reset link. Request a new link and try again.')
+  }
+
+  function finishPasswordRecovery(password: string, confirmation: string) {
+    return run(async () => {
+      const current = readSession()
+      if (!recoveryReady.value || !recoveryPending.value || !current ||
+          current.user.id !== recoveryUserId || Date.now() >= recoveryDeadline ||
+          !current.expires_at || current.expires_at <= Date.now() / 1000 ||
+          validateNewPassword(password, confirmation)) throw new Error('Invalid recovery')
+      await authService.updatePassword(password)
+      // Do not permit another password change after a successful update, even if logout fails.
+      recoveryReady.value = false
+      await authService.logout()
+      if (!disposed) applySession(null)
+    }, 'Could not finish password reset. Try again or request a new link.')
+  }
+
   function logout() {
     return run(async () => {
       await authService.logout()
@@ -141,5 +205,6 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   return { status, session, user, hasSession, busy, error, recoveryPending,
-    initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil }
+    initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil, resetCooldownUntil,
+    recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery }
 })

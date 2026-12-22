@@ -5,6 +5,7 @@ import type { AuthListener } from '@/types/auth'
 const service = vi.hoisted(() => ({
   subscribe: vi.fn(), restoreSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
   exchangeConfirmationCode: vi.fn(), resendConfirmation: vi.fn(),
+  requestPasswordReset: vi.fn(), updatePassword: vi.fn(),
 }))
 vi.mock('@/services/auth', () => ({ authService: service }))
 import { useAuthStore } from './auth'
@@ -14,6 +15,7 @@ let listener: AuthListener
 const unsubscribe = vi.fn()
 const session = { user: { id: 'a' }, expires_at: 9999999999 } as Session
 beforeEach(() => {
+  localStorage.removeItem('taevago.recovery.pending')
   vi.resetAllMocks()
   pinia = createPinia()
   setActivePinia(pinia)
@@ -148,5 +150,50 @@ describe('email confirmation session snapshot', () => {
     await expect(store.exchangeConfirmationCode('example-code')).rejects.toThrow('Could not complete email confirmation')
     expect(service.logout).not.toHaveBeenCalled()
     expect(store.recoveryPending).toBe(true)
+  })
+})
+
+describe('password recovery', () => {
+  const verified = { ...session, user: { ...session.user, email_confirmed_at: '2026-12-22T00:00:00Z' } }
+  it('returns neutral response on provider rejection and applies cooldown', async () => {
+    service.requestPasswordReset.mockRejectedValue(new Error('unknown account'))
+    const store = useAuthStore()
+    await store.requestPasswordReset('a@example.com')
+    await expect(store.requestPasswordReset('a@example.com')).rejects.toThrow()
+    expect(service.requestPasswordReset).toHaveBeenCalledOnce()
+  })
+  it('rejects password update without a recovery exchange', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await expect(store.finishPasswordRecovery('password123', 'password123')).rejects.toThrow()
+    expect(service.updatePassword).not.toHaveBeenCalled()
+  })
+  it('locks recovery then updates and signs out', async () => {
+    service.exchangeConfirmationCode.mockResolvedValue(verified)
+    service.updatePassword.mockResolvedValue(undefined)
+    service.logout.mockResolvedValue(undefined)
+    const store = useAuthStore()
+    await store.beginPasswordRecovery('code')
+    expect(store.recoveryPending).toBe(true)
+    expect(store.recoveryReady).toBe(true)
+    await store.finishPasswordRecovery('password123', 'password123')
+    expect(service.updatePassword).toHaveBeenCalledWith('password123')
+    expect(store.hasSession).toBe(false)
+    expect(store.recoveryReady).toBe(false)
+    expect(localStorage.getItem('taevago.recovery.pending')).toBeNull()
+  })
+  it('rejects expired recovery link', async () => {
+    service.exchangeConfirmationCode.mockRejectedValue(new Error('expired'))
+    const store = useAuthStore()
+    await expect(store.beginPasswordRecovery('code')).rejects.toThrow()
+    expect(store.recoveryReady).toBe(false)
+  })
+  it('restores a recovery lock but not the password-update grant after reload', async () => {
+    localStorage.setItem('taevago.recovery.pending', '1')
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    expect(store.recoveryPending).toBe(true)
+    expect(store.recoveryReady).toBe(false)
   })
 })
