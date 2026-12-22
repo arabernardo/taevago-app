@@ -3,6 +3,7 @@
     <ion-header>
       <ion-toolbar><ion-title>Profile</ion-title></ion-toolbar>
       <DemoNotice />
+      <OfflineBanner />
     </ion-header>
 
     <ion-content>
@@ -52,6 +53,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import {
   IonBadge, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel, IonList, IonNote, IonPage,
   IonProgressBar, IonSpinner, IonTitle, IonToggle, IonToolbar,

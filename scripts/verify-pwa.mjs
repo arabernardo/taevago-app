@@ -1,6 +1,7 @@
 // Check the actual built files, not just the source configuration.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { JSDOM } from 'jsdom'
 
 const dist = new URL('../dist/', import.meta.url)
@@ -45,14 +46,83 @@ try {
   assert.equal(doc.querySelector('link[rel="icon"]').getAttribute('href'), '/favicon.ico')
   assert.deepEqual(read('favicon.ico'), readFileSync(new URL('favicon.ico', publicDir)))
   assert.match(doc.querySelector('meta[name="viewport"]').getAttribute('content'), /viewport-fit=cover/)
-  // Explicit web-only registration is B4. Do not enable the plugin's injected
-  // auto-registration script, which would also run in the native WebView.
+  // Registration is gated in main.ts/services/pwa.ts. Never enable an
+  // injected registration script that could run in the native WebView.
   assert.ok(!doc.querySelector('script[src*="registerSW"]'))
   assert.ok(!existsSync(new URL('registerSW.js', dist)))
   assert.doesNotMatch(doc.documentElement.innerHTML, /serviceWorker\.register\s*\(/)
 } finally {
   dom.window.close()
 }
-assert.ok(existsSync(new URL('sw.js', dist)), 'Expected generated but unregistered service worker')
+// Inspect the actual generated Workbox module with a minimal test double.
+// This verifies build-time cache/route policy, not real browser cache storage
+// or the worker lifecycle (those remain B7 acceptance checks).
+assert.ok(existsSync(new URL('sw.js', dist)), 'Missing generated service worker')
+let precache
+let messageHandler
+let claimed = false
+let cleaned = false
+let skipCount = 0
+const routes = []
+const workbox = {
+  precacheAndRoute(entries) { precache = entries },
+  clientsClaim() { claimed = true },
+  cleanupOutdatedCaches() { cleaned = true },
+  createHandlerBoundToURL(url) { return url },
+  NavigationRoute: class {
+    constructor(handler, options) { this.handler = handler; this.options = options }
+  },
+  registerRoute(route) { routes.push(route) },
+}
+const define = (modules, setup) => {
+  assert.equal(modules.length, 1)
+  assert.match(modules[0], /^\.\/workbox-/)
+  assert.ok(existsSync(new URL(`${modules[0]}.js`, dist)))
+  setup(workbox)
+}
+runInNewContext(read('sw.js').toString('utf8'), {
+  define,
+  self: {
+    define,
+    addEventListener(type, listener) {
+      assert.equal(type, 'message')
+      messageHandler = listener
+    },
+    skipWaiting() { skipCount++ },
+  },
+}, { timeout: 1000 })
 
-console.log('PWA build verified: metadata, launch route, icon dimensions/artwork, HTML links and no injected service-worker registration.')
+assert.ok(Array.isArray(precache))
+const cached = new Set(precache.map(entry => entry.url))
+assert.equal(cached.size, precache.length, 'Duplicate precache URLs')
+for (const path of cached) {
+  assert.ok(!path.startsWith('/') && !path.includes(':') && !path.includes('..'), `Non-local cache entry: ${path}`)
+  assert.ok(existsSync(new URL(path, dist)), `Missing cache entry: ${path}`)
+}
+for (const path of ['index.html', 'manifest.webmanifest', 'favicon.ico', ...expectedIcons.map(icon => icon[0])]) {
+  assert.ok(cached.has(path), `Missing core precache entry: ${path}`)
+}
+for (const file of readdirSync(new URL('assets/', dist), { recursive: true })) {
+  if (/\.(?:js|mjs|css|png|svg|webp|woff2?)$/.test(file)) {
+    const path = `assets/${file.replaceAll('\\', '/')}`
+    assert.ok(cached.has(path), `Missing built asset: ${path}`)
+  }
+}
+assert.ok(!cached.has('icons/icon-1024.png'), 'Do not cache unused master artwork')
+assert.ok(claimed && cleaned, 'Expected cache cleanup and first activation')
+assert.equal(routes.length, 1, 'Only app navigation fallback; no runtime caching')
+assert.equal(routes[0].handler, '/index.html')
+const matches = path => routes[0].options.allowlist.some(pattern => pattern.test(path))
+for (const path of ['/', '/?source=app', '/tabs/explore', '/tabs/add', '/tabs/profile', '/emergency', '/place/p1?source=explore']) {
+  assert.ok(matches(path), `Missing offline navigation: ${path}`)
+}
+for (const path of ['/api/places', '/assets/missing.js', '/anything-else', '/tabs/unknown']) {
+  assert.ok(!matches(path), `Unexpected offline navigation: ${path}`)
+}
+assert.equal(skipCount, 0, 'Worker must wait on updates')
+messageHandler({ data: { type: 'OTHER' } })
+assert.equal(skipCount, 0)
+messageHandler({ data: { type: 'SKIP_WAITING' } })
+assert.equal(skipCount, 1, 'Explicit activation message is reserved for B5')
+
+console.log(`PWA build verified: metadata, approved icons, HTML links, ${cached.size} local precache entries, app-route fallback, no runtime data caching or automatic registration/update activation.`)

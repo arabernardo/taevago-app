@@ -84,7 +84,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 - Local mock/demo queries and writes are allowed while offline, provided the
   app is already loaded, local storage works and required GPS is available.
   They are not live or synced records. Future server data will require online
-  requests; offline app installation/cold-start caching remains Phase B4.
+  requests; B4 adds the local app-shell service worker (browser lifecycle verification remains B7).
   External walking directions still depend on Google Maps connectivity or its
   own available offline data.
 - The style, TileJSON attribution and one Makati sample tile were fetched
@@ -135,7 +135,7 @@ The generated PWA manifest references the 192/512 regular icons and the separate
 the master for native Android launcher assets in C6. Browser/PWA/Android visual
 checks are deferred to final acceptance.
 
-## PWA setup (B1–B3)
+## PWA setup (B1–B4)
 
 Use Node.js 22 or newer and reinstall from the branch lockfile after pulling
 new dependencies:
@@ -153,12 +153,30 @@ HTML, and copies the approved icons. The manifest describes Taevago's name,
 colors, app identity, standalone display, `/tabs/explore` launch route and
 both phone orientations. Development does not generate or register a worker.
 
-B1–B3 prepare installation metadata; the generated service worker is
-intentionally not registered yet. B4 adds web-only registration and offline
-loading, B5 adds controlled updates, B6 covers HTTPS hosting and route
-fallback, and B7 verifies installation. A browser's install option depends
-on its requirements; do not assume an emitted manifest alone verifies
-installability. No paid provider or new account is required for this step.
+B4 explicitly registers the generated service worker only in secure
+production web/PWA contexts (HTTPS or localhost). The Vite dev server and
+Capacitor WebView do not register it. Registration failure does not prevent
+normal online use. After a successful online load and completed cache setup,
+the worker can serve the app UI offline, including known lazy-loaded routes.
+An initial ever visit without internet cannot download the app. Browser
+cache/storage can be cleared or evicted.
+
+The app shows an offline notice when the browser reports disconnection;
+Explore starts in List when launched offline, and existing map fallback
+controls remain available. GPS-dependent searches still need a valid GPS fix.
+Map tiles and external directions may not load. Emergency results show an
+explicit offline freshness warning. Demo data and contributions remain local
+(best-effort browser storage); they are not verified live restroom data and
+are not synced to a server. No API/remote-map runtime cache or background sync.
+
+B5 adds controlled updates (no forced reload in B4), B6 covers HTTPS hosting
+and route fallback, and B7 verifies actual installation, offline cold launch
+and worker updates. `npm run verify:pwa` checks built cache inventory, known
+navigation routes and worker policy, not actual browser cache/lifecycle.
+For eventual B7 testing, use a production preview on its own localhost
+origin/port (or HTTPS deployment), load it online first and wait for the
+service worker to finish installing; the development preview is not a PWA.
+No paid provider or new account is required for this step.
 
 Review `npm audit` before public release. Do not use `npm audit fix --force`
 to upgrade the Vite/Capacitor toolchain without compatibility testing.

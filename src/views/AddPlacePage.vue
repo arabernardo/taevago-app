@@ -3,6 +3,7 @@
     <ion-header>
       <ion-toolbar><ion-title>Add a CR</ion-title></ion-toolbar>
       <DemoNotice />
+      <OfflineBanner />
     </ion-header>
 
     <ion-content class="ion-padding-bottom">
@@ -115,6 +116,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import {
   IonButton, IonCard, IonCardContent, IonCheckbox, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonLabel,
   IonList, IonPage, IonSelect, IonSelectOption, IonSpinner, IonTitle, IonToolbar,

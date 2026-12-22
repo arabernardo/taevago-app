@@ -6,6 +6,7 @@
         <ion-title>{{ place?.name ?? 'Place' }}</ion-title>
       </ion-toolbar>
       <DemoNotice />
+      <OfflineBanner />
     </ion-header>
 
     <ion-content>
@@ -99,6 +100,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import {
   IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonIcon,
   IonItem, IonLabel, IonList, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter,

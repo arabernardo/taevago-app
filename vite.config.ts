@@ -15,13 +15,32 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [
       vue(),
-      // Build installation metadata now; B4 will explicitly register the
-      // service worker on the web only. No worker in dev or Vitest.
+      // Build-only PWA; src/main.ts registers it explicitly on secure web origins.
+      // No worker in development or native WebViews.
       ...(command === 'build' ? [VitePWA({
         injectRegister: null,
         registerType: 'prompt',
         devOptions: { enabled: false },
         includeAssets: ['favicon.ico'],
+        workbox: {
+          // Precache the complete local app shell, including lazy route/map chunks.
+          globPatterns: ['**/*.{html,js,mjs,css,ico,png,svg,webp,woff,woff2,webmanifest}'],
+          // The plugin separately adds favicon, manifest and manifest icons.
+          globIgnores: ['favicon.ico', 'icons/*.png', 'manifest.webmanifest'],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: false,
+          navigateFallback: '/index.html',
+          // Only app navigation routes, never API paths or arbitrary assets.
+          navigateFallbackAllowlist: [
+            /^\/(?:\?.*)?$/,
+            /^\/tabs(?:\/(?:explore|add|profile))?\/?(?:\?.*)?$/,
+            /^\/place\/[^/?]+\/?(?:\?.*)?$/,
+            /^\/emergency\/?(?:\?.*)?$/,
+          ],
+          // No caching of live data, remote tiles, GPS requests or submissions.
+          runtimeCaching: [],
+        },
         manifest: {
           id: '/',
           name: 'Taevago',

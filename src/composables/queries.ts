@@ -11,6 +11,9 @@ import { EMERGENCY_RADIUS_M } from '@/constants/rules'
 import type { EmergencyResult } from '@/services/emergency'
 import { availabilityAt, isScheduledOpen } from '@/services/time'
 
+// queryDefaultsFor in main.ts deliberately runs the local demo repository
+// offline. Reuse its persistent mock DB; do not cache API responses or
+// mistake a fresh local query result for fresh real-world information.
 function requireOrigin(origin: LatLng | null): LatLng {
   if (!origin) throw new LocationError('unavailable', 'Get your current location first.')
   return origin

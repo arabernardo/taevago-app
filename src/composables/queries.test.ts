@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, ref, type App } from 'vue'
 import { createPinia, disposePinia, type Pinia } from 'pinia'
 import { onlineManager, QueryClient, VueQueryPlugin, useMutation } from '@tanstack/vue-query'
-import { useDuplicateCheck, useEmergencyCandidates, useNearbyPlaces, usePlace } from './queries'
+import { useDuplicateCheck, useEmergencyCandidates, useMe, useNearbyPlaces, usePlace, useReviews } from './queries'
 import { queryDefaultsFor } from '@/config/queryDefaults'
 import { appEnvironment } from '@/config/environment'
 import { useFiltersStore } from '@/stores/filters'
@@ -153,12 +153,13 @@ describe('Local demo repositories without network connectivity', () => {
     onlineManager.setOnline(false)
     const read = vi.spyOn(placeRepo, 'getNearby')
     gps.mockResolvedValue({ coords: { latitude: 14.5547, longitude: 121.0244, accuracy: 15 }, timestamp: Date.now() })
-    const { loc, filters, nearby, emergency, detail, duplicates } = mountQueries(() => {
+    const { loc, filters, nearby, emergency, detail, duplicates, me, reviews } = mountQueries(() => {
       useSettingsStore().useMockLocation = false
       const loc = useLocationStore()
       return { loc, filters: useFiltersStore(), nearby: useNearbyPlaces(),
         emergency: useEmergencyCandidates(), detail: usePlace(ref('p1')),
-        duplicates: useDuplicateCheck(ref('New restroom'), ref({ lat: 14.5547, lng: 121.0244 })) }
+        duplicates: useDuplicateCheck(ref('New restroom'), ref({ lat: 14.5547, lng: 121.0244 })),
+        me: useMe(), reviews: useReviews(ref('p1')) }
     })
     await loc.refresh()
     await vi.waitFor(() => {
@@ -166,6 +167,8 @@ describe('Local demo repositories without network connectivity', () => {
       expect(emergency.isSuccess.value).toBe(true)
       expect(detail.isSuccess.value).toBe(true)
       expect(duplicates.isSuccess.value).toBe(true)
+      expect(me.isSuccess.value).toBe(true)
+      expect(reviews.isSuccess.value).toBe(true)
     })
     expect(nearby.fetchStatus.value).toBe('idle')
     expect(emergency.fetchStatus.value).toBe('idle')
@@ -179,10 +182,20 @@ describe('Local demo repositories without network connectivity', () => {
 
   it('allows a local mutation without claiming to sync to a server', async () => {
     onlineManager.setOnline(false)
-    const save = vi.fn(async () => { localStorage.setItem('offline-test', 'saved'); return true })
-    const mutation = mountQueries(() => useMutation({ mutationFn: save }))
-    await expect(mutation.mutateAsync()).resolves.toBe(true)
-    expect(localStorage.getItem('offline-test')).toBe('saved')
+    const position = { lat: 14.5547, lng: 121.0244 }
+    const mutation = mountQueries(() => useMutation({
+      mutationFn: () => placeRepo.create({
+        name: 'Offline local test CR', type: 'public', access: 'free', features: [],
+        location: position, notDuplicate: true,
+      }, position),
+    }))
+    const created = await mutation.mutateAsync()
+    expect(created.status).toBe('pending')
+    const key = appEnvironment.mode === 'development' ? 'taevago.mock.v1' : 'taevago.demo.v1'
+    expect(JSON.parse(localStorage.getItem(key)!).places).toContainEqual(
+      expect.objectContaining({ id: created.id, name: 'Offline local test CR', status: 'pending' }),
+    )
+    expect((await placeRepo.getById(created.id, null)).id).toBe(created.id)
     expect(mutation.isPaused.value).toBe(false)
   })
 

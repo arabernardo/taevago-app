@@ -20,6 +20,7 @@
         </ion-segment>
       </ion-toolbar>
       <DemoNotice />
+      <OfflineBanner />
       <LocationNotice v-if="loc.position" :message="loc.emergencyIssue && !loc.loading ? 'Nearby distances may be unreliable. ' + loc.emergencyIssue : loc.emergencyIssue" />
     </ion-header>
 
@@ -83,6 +84,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import LocationNotice from '@/components/LocationNotice.vue'
 import {
   IonBadge, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonIcon, IonLabel, IonPage, IonRefresher,
@@ -94,6 +96,7 @@ import FilterSheet from '@/components/FilterSheet.vue'
 import MapView from '@/components/MapView.vue'
 import PlaceCard from '@/components/PlaceCard.vue'
 import { useNearbyPlaces } from '@/composables/queries'
+import { useNetwork } from '@/composables/useNetwork'
 import { formatDistance } from '@/services/geo'
 import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
@@ -106,7 +109,10 @@ const mapLocationStatus = computed<MapLocationStatus>(() =>
 )
 const { data: places, isLoading, isError, refetch } = useNearbyPlaces()
 
-const view = ref<'map' | 'list'>('map')
+// Prefer the usable local list on an offline cold start. Do not force a
+// view change or discard the user's map selection on later network changes.
+const { offline } = useNetwork()
+const view = ref<'map' | 'list'>(offline.value ? 'list' : 'map')
 const mapView = ref<InstanceType<typeof MapView> | null>(null)
 onIonViewDidEnter(() => mapView.value?.resize())
 const filterOpen = ref(false)

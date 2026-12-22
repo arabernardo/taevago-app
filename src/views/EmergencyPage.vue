@@ -6,6 +6,7 @@
         <ion-title>TAE NA! 🚨</ion-title>
       </ion-toolbar>
       <DemoNotice />
+      <OfflineBanner />
     </ion-header>
 
     <ion-content class="ion-padding">
@@ -55,6 +56,10 @@
             </div>
             <p class="confirmation">{{ confirmationLabel(current, scheduleNow) }}</p>
             <p class="availability-note" role="status">{{ availabilityNote }}</p>
+            <p v-if="offline" class="offline-freshness" role="status">
+              Offline: this suggestion uses local sample data and reported hours, not live information.
+              Check access before going. Walking directions may not load.
+            </p>
           </ion-card-content>
         </ion-card>
 
@@ -71,10 +76,12 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue'
 import WalkingDirectionsButton from '@/components/WalkingDirectionsButton.vue'
 import { computed, ref, watch } from 'vue'
 import { useEmergencyCandidates } from '@/composables/queries'
+import { useNetwork } from '@/composables/useNetwork'
 import { ACCESS_LABEL, FEATURE_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { matchesEmergencyOrigin, rankForEmergency } from '@/services/emergency'
 import { EMERGENCY_RADIUS_M, EMERGENCY_RESULT_LIMIT } from '@/constants/rules'
@@ -85,6 +92,7 @@ import { confirmedFeatures, hasEnoughRatings } from '@/services/scoring'
 import { useLocationStore } from '@/stores/location'
 
 const loc = useLocationStore()
+const { offline } = useNetwork()
 const { data, isLoading, isFetching, isError, refetch } = useEmergencyCandidates()
 const chosenId = ref<string | null>(null)
 const actionNotice = ref('')
@@ -160,6 +168,7 @@ function directionsGuard(candidate: PlaceView) {
 .dist { margin: 4px 0 12px; color: var(--ion-color-medium); }
 h2 { margin: 0 0 4px; }
 .confirmation, .availability-note { margin: 10px 0 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+.offline-freshness { margin: 10px 0 0; padding: 8px; font-size: 0.8rem; color: #593c00; background: #fff3cf; border-radius: 8px; overflow-wrap: anywhere; }
 .availability-note { color: var(--ion-color-medium-shade); }
 .badges ion-badge { white-space: normal; }
 .badges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }

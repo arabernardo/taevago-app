@@ -146,6 +146,27 @@ describe('Directions on both restroom screens', () => {
 })
 
 describe('Emergency availability and result reliability', () => {
+  it('warns that offline candidates are local and still enforces fresh GPS', async () => {
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      mount()
+      expect(root.textContent).toContain('Offline: this suggestion uses local sample data')
+      expect(root.textContent).toContain('Walking directions may not load.')
+      expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(first))
+      loc.requireEmergencyPosition.mockImplementationOnce(() => { throw new Error('GPS expired') })
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+      directionsControl().dispatchEvent(click)
+      expect(click.defaultPrevented).toBe(true)
+      expect(openUrl).not.toHaveBeenCalled()
+      network.mockReturnValue(true)
+      window.dispatchEvent(new Event('online'))
+      await nextTick()
+      expect(root.textContent).not.toContain('Offline: this suggestion')
+    } finally {
+      network.mockRestore()
+    }
+  })
+
   it('shows explicitly unknown fallback when every reported schedule is closed', () => {
     fixtures.places = [sample('closed', 100, first, { opensAt: '10:00', closesAt: '18:00' }),
       sample('unknown', 200, second, null)]

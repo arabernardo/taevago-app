@@ -16,7 +16,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
 | A6 — Emergency reliability | Implemented; automated verification passed (164/164); manual acceptance deferred |
 | A7 — Physical phone browser testing | Deferred to consolidated acceptance |
-| B — PWA and Vercel | B1–B3 implemented; build/manifest checks passed; B4 next; manual acceptance deferred |
+| B — PWA and Vercel | B1–B4 implemented; build/manifest/offline-policy checks passed; B5 next; manual acceptance deferred |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 | E — User guide with screenshots | Planned; capture during consolidated acceptance and finalize before release |
@@ -332,7 +332,7 @@ A Progressive Web App is a website that can be installed and launched like an ap
 ### B2. Manifest
 - [x] Configure manifest in vite.config.ts and metadata in index.html. Generate dist/manifest.webmanifest and its HTML link with the build plugin; no separate hand-maintained manifest.
 - [x] Set a stable app identity (`id: '/'`), English language and the approved metadata below. Add theme color, description, Apple home-screen title and touch icon to the existing HTML without changing the viewport or favicon.
-- [x] Keep `injectRegister: null`: the plugin emits a service-worker file but does not register it. Offline loading begins in B4; update handling is B5. The production preview is not yet the final install/offline acceptance test.
+- [x] Keep `injectRegister: null`: no injected auto-registration script. B4 adds explicit secure-web-only registration in application code, and B5 will add user-controlled updates.
 
 A manifest tells the browser the app name, icons, colors and launch behavior.
 
@@ -362,18 +362,24 @@ A maskable icon adapts to different launcher shapes; the symbol is padded to rem
 
 B1–B3 verification:
 - [x] TypeScript check, all 164 existing automated tests and production build pass.
-- [x] `npm run verify:pwa` checks the emitted manifest fields, launch route, all three icon dimensions and exact approved artwork, favicon/HTML links, and absence of automatic worker registration.
+- [x] `npm run verify:pwa` checks the emitted manifest fields, launch route, all three icon dimensions and exact approved artwork, favicon/HTML links, and absence of an injected registration script (B4 extends this to generated worker policy).
 - [ ] Consolidated manual acceptance: inspect the manifest and icon previews on the hosted HTTPS build, verify the correct tab and installed icon (including maskable crops), app name/colors, launch route, standalone mode, no desktop frame, portrait/landscape and prior A1–A6 behavior. Confirm no unwanted reload or development worker. Complete installation, offline and updates after B4–B6 in B7; confirm native launcher branding in C6/C7.
 
 ### B4. Offline support
-- [ ] Configure service worker generation in vite.config.ts and web-only registration in src/main.ts.
-- [ ] Create src/components/OfflineBanner.vue and src/composables/useNetwork.ts.
-- [ ] Update src/composables/queries.ts; add src/services/storage.ts if persistent data caching is needed.
-- [ ] Show freshness warnings in src/views/EmergencyPage.vue.
+- [x] **B4.1 — Worker generation.** Precache all built JS/CSS including lazy-loaded routes and the bundled map renderer/worker, HTML, manifest, favicon and approved install icons. Exclude unused 1024px master artwork. Restrict navigation fallback to root, known tab routes, place Details and Emergency; no runtime caching of remote tiles, API data, GPS or contributions.
+- [x] **B4.2 — Secure web registration.** Explicitly register the built worker in src/main.ts via src/services/pwa.ts, only in secure production browser/PWA contexts. Native and dev skip registration; unsupported/blocked workers do not prevent online use. An installed newer worker waits instead of forcing a reload; user-controlled updates remain B5.
+- [x] **B4.3 — Connection state.** src/composables/useNetwork.ts reads the browser's current online hint, responds to online/offline, pageshow and visible resume, and removes listeners on unmount. A network connection does not prove a remote provider is available.
+- [x] **B4.4 — Offline notice and fallback.** src/components/OfflineBanner.vue appears on Explore, Details, Emergency, Add CR and Profile while offline. Explore initially chooses List on an offline launch, but never forces a later view switch. Existing map error/retry/list controls and GPS validation remain intact.
+- [x] **B4.5 — Local data.** Reuse the existing persistent mock/demo database and Vue Query offline policy from A5.7, rather than invent another cache or storage service. Nearby, Details, Emergency, filters, reviews, Profile and duplicate checks use local data; GPS-dependent features still require a valid fix. Demo contributions remain on this device; saving is best-effort if browser storage is available. Future backend queries, shared submissions and real synchronization remain Phase D.
+- [x] **B4.6 — Freshness warning.** Emergency explicitly labels offline candidates as local sample data/reported hours rather than live availability, advises checking access, and warns that external directions may not load. Preserve prior ranking, reported-hours checks, next-candidate and just-before-navigation GPS guard. No verification of real restroom existence or availability.
+- [x] **B4.7 — Automated verification.** TypeScript, 175/175 unit tests and production build pass. Extend `npm run verify:pwa` to inspect the generated worker's precache inventory, navigation allowlist, cache policy and waiting behavior, and preserve B1–B3 manifest/icon checks. Unit tests cover web-only registration, blocked/unsupported workers, network transitions and resume, listener cleanup, local offline reads/real mock write persistence and Emergency warning plus GPS guard. Built-worker inspection is not a real browser service-worker lifecycle test.
+- [ ] **Consolidated manual acceptance (B7/A7/C7):** On HTTPS/localhost, load once online and wait until the worker controls the page and precache completes; disconnect, close and relaunch/reload root, Explore, Add CR, Profile, Details and Emergency directly. Check local data with valid GPS, denied/unavailable GPS handling, list and filters, offline/reconnect notice (including resume), map missing-tile warning/list fallback and explicit retry, locally saved demo contributions after reload, emergency freshness warning/next candidate and stale GPS guard, external directions warning, no fake live availability. Confirm not-yet-cached first-ever offline visit cannot launch, API/tile responses are not cached, no worker in a fresh development or Capacitor instance, no automatic update/reload, narrow portrait/landscape headers and prior A1–A6/B1–B3 regressions. Test final update UX after B5 and hosted direct links after B6.
 
 A service worker is a background browser program that can cache application files. A cache stores previously downloaded information for reuse.
 
-Initial offline scope: app interface and previously saved restroom data (once implemented). GPS may work; new online searches, uncached maps, live routes and submissions require connectivity. Never present cached availability as guaranteed current.
+Offline scope: the web interface after a successful online visit/install and local labeled sample data. GPS may work offline, but is not guaranteed. Street tiles, live routes and shared data need connectivity; browser storage and caches can be cleared or evicted. No full offline map, real backend cache, real-data validation, or offline-to-server sync is included. Use `npm run build`, `npm run verify:pwa`, then `npm run preview` on localhost (not the Vite dev server) for production-browser testing.
+
+Files: vite.config.ts, src/main.ts, src/services/pwa.ts, src/composables/useNetwork.ts, src/components/OfflineBanner.vue, src/composables/queries.ts, src/views/{ExplorePage,EmergencyPage,PlaceDetailPage,AddPlacePage,ProfilePage}.vue, scripts/verify-pwa.mjs, related tests and README.md. No package or lockfile changes.
 
 ### B5. Updates
 - [ ] Create src/composables/usePWA.ts and src/components/AppUpdatePrompt.vue.
