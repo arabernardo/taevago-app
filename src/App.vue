@@ -38,7 +38,7 @@ const pendingMutations = useIsMutating()
 // open contribution dialogs, or any local/server mutation.
 const { showPrompt, applying, reloadRequired, error: updateError, later, updateNow } = usePWA(() =>
   !/^\/(?:emergency|tabs\/add)\/?$/.test(route.path) &&
-  auth.coreAllowed && !isAuthPreviewRoute(route.path) &&
+  auth.coreAllowed && !auth.busy && !isAuthPreviewRoute(route.path) &&
   !hasUpdateBlockers.value && pendingMutations.value === 0 && queryClient.isMutating() === 0,
 )
 async function resume() {

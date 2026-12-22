@@ -1,7 +1,7 @@
 <template>
   <ion-page>
     <ion-header>
-      <ion-toolbar><ion-title>Profile</ion-title></ion-toolbar>
+      <ion-toolbar><ion-title>Profile</ion-title><ion-buttons slot="end"><ion-button router-link="/settings" aria-label="Settings"><ion-icon slot="icon-only" :icon="settingsOutline" /></ion-button></ion-buttons></ion-toolbar>
       <DemoNotice />
       <OfflineBanner />
     </ion-header>
@@ -37,40 +37,6 @@
         </ion-list>
       </template>
 
-      <section class="account-actions">
-        <h2>Account settings</h2>
-        <ion-button expand="block" fill="outline" :disabled="auth.busy" @click="action = 'logout'">Log out</ion-button>
-        <ion-button expand="block" fill="outline" color="danger" :disabled="auth.busy" @click="action = 'delete'">Delete account</ion-button>
-        <section v-if="action" class="confirmation" aria-label="Confirm account action">
-          <h3>{{ action === 'logout' ? 'Log out?' : 'Permanently delete account?' }}</h3>
-          <p v-if="action === 'logout'">Your local demo contributions will remain on this browser for your next login.</p>
-          <template v-else>
-            <p>This permanently deletes your account and profile, and removes your demo contributions on this browser. Data on other devices and anonymous demo records are not removed.</p>
-            <p v-if="auth.user?.identities?.some(identity => identity.provider === 'google')">If you signed up with Google and have no Taevago password, sign out, use Forgot password with your verified email to set a Taevago password, then return here. Never enter your Google password.</p>
-            <label for="delete-password">Current Taevago password</label>
-            <input id="delete-password" v-model="password" type="password" autocomplete="current-password" :disabled="pending" />
-            <label for="delete-confirmation">Type DELETE to confirm</label>
-            <input id="delete-confirmation" v-model="confirmation" autocomplete="off" :disabled="pending" />
-          </template>
-          <p v-if="actionError" role="alert">{{ actionError }}</p>
-          <ion-button expand="block" :color="action === 'delete' ? 'danger' : 'primary'" :disabled="pending || auth.busy || (action === 'delete' && (!password || confirmation !== 'DELETE'))" @click="confirmAction">{{ pending ? 'Working…' : action === 'delete' ? 'Permanently delete' : 'Confirm logout' }}</ion-button>
-          <ion-button expand="block" fill="clear" :disabled="pending" @click="clearAction">Cancel</ion-button>
-        </section>
-      </section>
-      <template v-if="appEnvironment.allowDevTools">
-        <p class="section-title">Dev tools (mock data only)</p>
-        <ion-list inset lines="full">
-          <ion-item>
-            <ion-toggle v-model="settings.useMockLocation">Use mock location (Makati)<p class="muted">Off = real GPS</p></ion-toggle>
-          </ion-item>
-          <ion-item>
-            <ion-toggle v-model="settings.bypassProximity">Skip the 150 m rule<p class="muted">Turn off to test the "too far" error</p></ion-toggle>
-          </ion-item>
-          <ion-item button :detail="false" @click="reset">
-            <ion-label color="danger">Reset my demo data</ion-label>
-          </ion-item>
-        </ion-list>
-      </template>
     </ion-content>
   </ion-page>
 </template>
@@ -79,49 +45,20 @@
 import DemoNotice from '@/components/DemoNotice.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import {
-  IonBadge, IonButton, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel, IonList, IonNote, IonPage,
-  IonProgressBar, IonSpinner, IonTitle, IonToggle, IonToolbar, onIonViewWillLeave,
+  IonBadge, IonButton, IonButtons, IonIcon, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel, IonList, IonNote, IonPage,
+  IonProgressBar, IonSpinner, IonTitle, IonToolbar,
 } from '@ionic/vue'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
+import { settingsOutline } from 'ionicons/icons'
 import { useMe } from '@/composables/queries'
 import { TRUST_LABEL } from '@/constants/labels'
-import { appEnvironment } from '@/config/environment'
-import { resetMockData } from '@/repositories'
 import { TRUST_THRESHOLDS } from '@/services/scoring'
 import { useAuthStore } from '@/stores/auth'
 import { readAccountProfile } from '@/services/profile'
-import { useSettingsStore } from '@/stores/settings'
-import { showToast } from '@/utils/toast'
 
-const settings = useSettingsStore()
-const qc = useQueryClient()
 const { data: me } = useMe()
 const auth = useAuthStore()
-const router = useRouter()
-const action = ref<'logout' | 'delete' | null>(null)
-const password = ref('')
-const confirmation = ref('')
-const pending = ref(false)
-const actionError = ref('')
-function clearAction() { action.value = null; password.value = ''; confirmation.value = ''; actionError.value = '' }
-onIonViewWillLeave(clearAction)
-onBeforeUnmount(clearAction)
-async function confirmAction() {
-  if (pending.value || auth.busy || !action.value) return
-  const owner = auth.user?.id
-  pending.value = true; actionError.value = ''
-  try {
-    if (action.value === 'delete') {
-      const result = await auth.deleteAccount(password.value, confirmation.value)
-      showToast(result.localCleanupComplete ? 'Account deleted.' : 'Account deleted. Clear this browser’s site data to finish local cleanup.', 'medium')
-    } else await auth.logout()
-    clearAction()
-    if (!auth.user || auth.user.id === owner) await router.replace('/welcome')
-  } catch { actionError.value = 'Could not complete the request. Check your connection and password, or try again.' }
-  finally { pending.value = false; password.value = ''; confirmation.value = '' }
-}
 const owner = computed(() => auth.user?.id ?? '')
 const { data: account, isError: accountError, refetch: reloadAccount } = useQuery({
   queryKey: computed(() => ['account-profile', owner.value] as const),
@@ -142,11 +79,6 @@ const nextLevel = computed(() => {
   return null
 })
 
-async function reset() {
-  if (!resetMockData()) return
-  await qc.invalidateQueries()
-  showToast('Mock data reset', 'medium')
-}
 </script>
 
 <style scoped>
@@ -156,8 +88,4 @@ async function reset() {
 h2 { margin: 0 0 6px; }
 .points { font-size: 2rem; font-weight: 800; margin: 8px 0 0; }
 .points small { font-size: 0.9rem; font-weight: 400; color: var(--ion-color-medium); }
-.account-actions { padding: 16px; }
-.confirmation { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; overflow-wrap: anywhere; }
-.confirmation label { display: block; margin-top: 12px; }
-.confirmation input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; background: white; color: #172b2b; }
 </style>

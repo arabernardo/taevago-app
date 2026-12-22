@@ -39,7 +39,7 @@ export default defineConfig(({ command, mode }) => {
             /^\/(?:\?.*)?$/,
             /^\/tabs(?:\/(?:explore|add|profile))?\/?(?:\?.*)?$/,
             /^\/place\/[^/?]+\/?(?:\?.*)?$/,
-            /^\/emergency\/?(?:\?.*)?$/,
+            /^\/(?:emergency|settings)\/?(?:\?.*)?$/,
             /^\/(?:welcome|login|register|forgot-password|reset-password|verify-email|auth\/(?:callback|google-callback))\/?(?:\?.*)?$/i,
           ],
           // No caching of live data, remote tiles, GPS requests or submissions.

@@ -80,9 +80,13 @@ describe('login screen', () => {
     await nextTick()
     expect(root.querySelector<HTMLInputElement>('#login-password')!.type).toBe('text')
   })
-  it('offers continue and signout for an existing verified session', async () => {
-    setSession(); await nextTick()
-    expect(root.textContent).toContain('Continue to Taevago')
+  it('automatically enters Explore for an existing verified session', async () => {
+    setSession()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/tabs/explore'))
+    expect(root.textContent).not.toContain('Continue to Taevago')
+  })
+  it('allows signout for an ineligible existing session', async () => {
+    setSession(false); await nextTick()
     mock.logout.mockImplementation(async () => { auth.hasSession = false; auth.status = 'signed-out'; auth.session = null; auth.user = null })
     root.querySelector<HTMLButtonElement>('.sign-out')!.click()
     await vi.waitFor(() => expect(root.querySelector('#login-password')).not.toBeNull())

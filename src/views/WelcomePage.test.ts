@@ -39,7 +39,7 @@ describe('account-first welcome preview', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
     await nextTick()
     expect(root.textContent).toContain('Back to welcome')
-    expect(root.textContent).toContain(path === '/register' ? 'Join Taevago' : 'Welcome back!')
+    expect(root.textContent).toContain(path === '/register' ? 'Join Taevago' : 'Log in')
   })
   it('recognizes only staged public paths, not core or unknown routes', () => {
     for (const path of ['/welcome', '/login/', '/REGISTER', '/forgot-password', '/reset-password', '/verify-email', '/auth/callback', '/auth/google-callback']) expect(isAuthPreviewRoute(path)).toBe(true)

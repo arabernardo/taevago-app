@@ -13,3 +13,16 @@ export async function readAccountProfile(owner: string): Promise<AccountProfile>
   }
   return { id: data.id, displayName: data.display_name }
 }
+
+export function validateDisplayName(value: string): string {
+  const size = Array.from(value.trim()).length
+  return size < 1 || size > 80 ? 'Enter a display name between 1 and 80 characters.' : ''
+}
+export async function updateAccountDisplayName(owner: string, value: string): Promise<AccountProfile> {
+  if (validateDisplayName(value) || requireRepositoryAccess() !== owner) throw new Error('Invalid profile update')
+  const { data, error } = await getSupabaseClient().from('profiles')
+    .update({ display_name: value.trim() }).eq('id', owner).select('id, display_name').single()
+  assertRepositoryOwner(owner)
+  if (error || !data || data.id !== owner || typeof data.display_name !== 'string') throw new Error('Could not update your profile.')
+  return { id: data.id, displayName: data.display_name }
+}

@@ -630,3 +630,7 @@ This is a source-based review, not a runtime test. The build, automated tests, a
 ### B5A live registration smoke test — 2026-12-22
 
 Owner reported 15/15 passed: default Welcome, registration navigation, real signup, confirmation email delivery, confirmation callback, Auth user creation, automatic profile row, login, Explore navigation, actual display name, actual email, zero initial demo points, zero initial contributions, session persistence after refresh and after browser restart. This confirms the tested single-account localhost flow. B5A.12 automated verification passed; two-account isolation, password recovery, account deletion, hosted redirects and public email delivery readiness remain separate acceptance requirements.
+
+### B5A.14 UI refinement (owner request)
+
+Remove redundant signed-in continue screen; automatically enter Explore on normal login, preserve safe deep links. Profile gear opens separate protected Settings with edit display name (existing profile RLS), verified email, logout, deletion and developer tools. Keep deletion discoverable and confirmation unchanged. Other page redesigns deferred. Local verification pending.

@@ -114,7 +114,7 @@ assert.equal(cleaned, true, 'Missing cleanupOutdatedCaches in built sw.js; rebui
 assert.equal(routes.length, 1, 'Only app navigation fallback; no runtime caching')
 assert.equal(routes[0].handler, '/index.html')
 const matches = path => routes[0].options.allowlist.some(pattern => pattern.test(path))
-for (const path of ['/', '/?source=app', '/tabs/explore', '/tabs/add', '/tabs/profile', '/emergency', '/place/p1?source=explore', '/welcome', '/login', '/register?source=welcome', '/verify-email', '/auth/callback?code=example', '/auth/google-callback?code=example', '/forgot-password', '/reset-password?code=example']) {
+for (const path of ['/', '/?source=app', '/tabs/explore', '/tabs/add', '/tabs/profile', '/settings', '/emergency', '/place/p1?source=explore', '/welcome', '/login', '/register?source=welcome', '/verify-email', '/auth/callback?code=example', '/auth/google-callback?code=example', '/forgot-password', '/reset-password?code=example']) {
   assert.ok(matches(path), `Missing offline navigation: ${path}`)
 }
 for (const path of ['/api/places', '/assets/missing.js', '/anything-else', '/tabs/unknown', '/auth/unknown', '/register/unknown']) {

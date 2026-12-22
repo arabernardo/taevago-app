@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true">
       <main class="login">
         <router-link class="back" to="/welcome">← Back to welcome</router-link>
-        <h1>Welcome back!</h1>
+        <h1>Log in</h1>
         <p class="intro">Log in to find your next comfort room.</p>
 
         <p v-if="auth.status === 'idle' || auth.status === 'loading'" role="status">Checking your session…</p>
@@ -11,11 +11,10 @@
           <p role="alert">Could not restore your session. Please try again.</p>
           <button type="button" :disabled="auth.busy" @click="initialize">Retry</button>
         </section>
+        <p v-else-if="canContinue" role="status">Opening Taevago…</p>
         <section v-else-if="auth.hasSession" class="notice">
-          <p v-if="canContinue">You are already signed in.</p>
-          <p v-else>Complete verification or recovery, or renew your session before continuing.</p>
+          <p>Complete verification or recovery, or renew your session before continuing.</p>
           <button v-if="!canContinue && !auth.recoveryPending" type="button" :disabled="auth.busy || auth.sessionChecking" @click="retrySession">{{ auth.sessionChecking ? 'Checking…' : 'Retry session' }}</button>
-          <button v-if="canContinue" class="primary" type="button" :disabled="auth.busy || submitting" @click="continueToApp">Continue to Taevago</button>
           <button class="sign-out" type="button" :disabled="auth.busy || submitting" @click="signOut">Sign out</button>
         </section>
         <form v-else novalidate @submit.prevent="submit">
@@ -47,7 +46,7 @@
 
 <script setup lang="ts">
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
-import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, reactive, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import GoogleSignIn from '@/components/GoogleSignIn.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -74,6 +73,7 @@ async function retrySession() {
   else failure.value = 'Session unavailable. Sign out and log in again, or retry when online.'
 }
 onMounted(() => { void initialize() })
+watch(canContinue, allowed => { if (allowed && !submitting.value && route.path === '/login') void continueToApp() }, { immediate: true })
 
 function clearPassword() {
   fields.password = ''

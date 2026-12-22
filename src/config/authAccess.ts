@@ -11,6 +11,6 @@ export function safeReturnPath(value: unknown): string {
   if (typeof value !== 'string') return '/tabs/explore'
   const path = value.split(/[?#]/, 1)[0]
   return /^\/tabs\/(?:explore|add|profile)\/?$/.test(path) ||
-    /^\/emergency\/?$/.test(path) || /^\/place\/[A-Za-z0-9_-]+\/?$/.test(path)
+    /^\/(?:emergency|settings)\/?$/.test(path) || /^\/place\/[A-Za-z0-9_-]+\/?$/.test(path)
     ? path : '/tabs/explore'
 }

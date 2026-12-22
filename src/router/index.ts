@@ -22,6 +22,7 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   { path: '/place/:id', component: () => import('@/views/PlaceDetailPage.vue'), props: true },
+  { path: '/settings', component: () => import('@/views/SettingsPage.vue') },
   { path: '/emergency', component: () => import('@/views/EmergencyPage.vue') },
 ]
 
