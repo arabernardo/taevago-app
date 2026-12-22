@@ -12,7 +12,7 @@ const metadata = {
   id: '/', name: 'Taevago', short_name: 'Taevago',
   description: 'Find nearby comfort rooms when you need them.',
   lang: 'en', theme_color: '#0f9d8a', background_color: '#f6f7f9',
-  display: 'standalone', start_url: '/tabs/explore', scope: '/', orientation: 'any',
+  display: 'standalone', start_url: '/', scope: '/', orientation: 'any',
 }
 for (const [key, value] of Object.entries(metadata)) {
   assert.equal(manifest[key], value, `Manifest ${key}`)

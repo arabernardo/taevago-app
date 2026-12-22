@@ -54,7 +54,7 @@ export default defineConfig(({ command, mode }) => {
           theme_color: '#0f9d8a',
           background_color: '#f6f7f9',
           display: 'standalone',
-          start_url: '/tabs/explore',
+          start_url: '/',
           scope: '/',
           orientation: 'any',
           icons: [

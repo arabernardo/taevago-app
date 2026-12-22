@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick, reactive, type App } from 'vue'
+import { createApp, nextTick, reactive, computed, type App } from 'vue'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import LoginPage from './LoginPage.vue'
 import type { Session } from '@supabase/supabase-js'
 import type { AuthStatus } from '@/types/auth'
 
-const mock = vi.hoisted(() => ({ login: vi.fn(), logout: vi.fn(), initialize: vi.fn() }))
+const mock = vi.hoisted(() => ({ login: vi.fn(), logout: vi.fn(), initialize: vi.fn(), reconcileSession: vi.fn() }))
 const auth = reactive({
   status: 'signed-out' as AuthStatus, hasSession: false, busy: false, recoveryPending: false,
-  user: null as Session['user'] | null, session: null as Session | null, ...mock,
+  user: null as Session['user'] | null, session: null as Session | null, sessionChecking: false, ...mock,
 })
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
+const canAccessCore = () => auth.hasSession && !!auth.user?.email_confirmed_at && !auth.recoveryPending && (auth.session?.expires_at ?? 0) > Date.now() / 1000
+const gate = reactive({ coreAllowed: computed(canAccessCore), canAccessCore })
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => new Proxy(auth, { get(target, key, receiver) { return key === 'coreAllowed' ? gate.coreAllowed : key === 'canAccessCore' ? gate.canAccessCore : Reflect.get(target, key, receiver) } }) }))
 vi.mock('@ionic/vue', async () => {
   const { defineComponent, h } = await import('vue')
   const wrapper = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })

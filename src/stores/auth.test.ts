@@ -197,3 +197,70 @@ describe('password recovery', () => {
     expect(store.recoveryReady).toBe(false)
   })
 })
+
+describe('session lifecycle reconciliation', () => {
+  const verified = { ...session, user: { ...session.user, email_confirmed_at: '2026-12-22T00:00:00Z' } }
+  it('preserves a valid session and deduplicates foreground checks', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    await Promise.all([store.reconcileSession(true), store.reconcileSession(true)])
+    expect(service.restoreSession).toHaveBeenCalledTimes(2)
+    expect(store.canAccessCore()).toBe(true)
+  })
+  it('does not overwrite a newer cross-tab signout', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    let finish!: (value: Session) => void
+    service.restoreSession.mockImplementationOnce(() => new Promise<Session>(resolve => { finish = resolve }))
+    const pending = store.reconcileSession(true)
+    await Promise.resolve()
+    listener('SIGNED_OUT', null)
+    finish(verified)
+    await pending
+    expect(store.canAccessCore()).toBe(false)
+    expect(store.session).toBeNull()
+  })
+  it('accepts a refreshed session without losing eligibility', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    service.restoreSession.mockResolvedValue({ ...verified, access_token: 'refreshed' })
+    await store.reconcileSession(true)
+    expect(store.session?.access_token).toBe('refreshed')
+    expect(store.canAccessCore()).toBe(true)
+  })
+  it('retains valid local state on transient failure but blocks expired state', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    service.restoreSession.mockRejectedValue(new Error('network'))
+    await store.reconcileSession(true)
+    expect(store.canAccessCore()).toBe(true)
+    listener('TOKEN_REFRESHED', { ...verified, expires_at: 1 })
+    await store.reconcileSession(true)
+    expect(store.canAccessCore()).toBe(false)
+  })
+  it('does not reconcile offline or during recovery', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try { await store.reconcileSession(true); expect(service.restoreSession).toHaveBeenCalledOnce() }
+    finally { online.mockRestore() }
+    listener('PASSWORD_RECOVERY', verified)
+    await store.reconcileSession(true)
+    expect(service.restoreSession).toHaveBeenCalledOnce()
+    expect(store.canAccessCore()).toBe(false)
+  })
+  it('detects a recovery marker from another tab before a new repository action', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    const store = useAuthStore()
+    await store.initialize()
+    localStorage.setItem('taevago.recovery.pending', '1')
+    await store.reconcileSession()
+    expect(store.coreAllowed).toBe(false)
+    expect(store.canAccessCore()).toBe(false)
+  })
+})

@@ -22,7 +22,10 @@ export const useAuthStore = defineStore('auth', () => {
   // The UI gate checks expiry at action boundaries; server authorization is separate.
   const hasSession = computed(() => status.value === 'signed-in' && !!session.value)
   const clock = ref(Date.now())
-  const timer = setInterval(() => { clock.value = Date.now() }, 1000)
+  const sessionChecking = ref(false)
+  let reconciliation: Promise<void> | undefined
+  let lastCheck = -Infinity
+  const timer = setInterval(tickSession, 1000)
   const coreAllowed = computed(() => status.value === 'signed-in' && !busy.value && eligibleSession(session.value, recoveryPending.value, clock.value))
   function canAccessCore() {
     return status.value === 'signed-in' && !busy.value && eligibleSession(session.value, recoveryPending.value || hasRecoveryMarker())
@@ -32,12 +35,49 @@ export const useAuthStore = defineStore('auth', () => {
   let revision = 0
   let disposed = false
 
+  function tickSession() {
+    clock.value = Date.now()
+    if (session.value && hasRecoveryMarker()) recoveryPending.value = true
+    const expiry = session.value?.expires_at
+    if (document.visibilityState !== 'hidden' && typeof expiry === 'number' && expiry * 1000 - clock.value <= 60_000) {
+      void reconcileSession()
+    }
+  }
+
+  /** The SDK owns token persistence and refresh locking. getSession refreshes
+   * when needed; do not maintain a second refresh token or refresh loop. */
+  function reconcileSession(force = false): Promise<void> {
+    clock.value = Date.now()
+    if (session.value && hasRecoveryMarker()) recoveryPending.value = true
+    if (disposed || busy.value || !unsubscribe || initialization || recoveryPending.value || navigator.onLine === false) return Promise.resolve()
+    if (reconciliation) return reconciliation
+    if (!force && clock.value - lastCheck < 30_000) return Promise.resolve()
+    lastCheck = clock.value
+    sessionChecking.value = true
+    const started = revision
+    reconciliation = Promise.resolve().then(async () => {
+      try {
+        const restored = await authService.restoreSession()
+        if (!disposed && revision === started) applySession(restored)
+      } catch {
+        // A transient network failure does not invalidate an otherwise eligible
+        // local session. The real clock still blocks access at expiry.
+        if (!disposed && revision === started) error.value = 'Could not refresh your session. Retry or sign in again.'
+      } finally {
+        if (!disposed) { clock.value = Date.now(); sessionChecking.value = false }
+        reconciliation = undefined
+      }
+    })
+    return reconciliation
+  }
+
   // Read fresh state after async SDK operations; auth events may change the ref.
   function readSession(): Session | null {
     return session.value
   }
 
   function applySession(value: Session | null) {
+    clock.value = Date.now()
     session.value = value
     status.value = value ? 'signed-in' : 'signed-out'
     if (!value) {
@@ -45,7 +85,7 @@ export const useAuthStore = defineStore('auth', () => {
       recoveryReady.value = false
       recoveryUserId = ''
       recoveryDeadline = 0
-      clearRecoveryMarker()
+      // Do not erase a recovery lock created by another tab during initialization.
     } else if (hasRecoveryMarker()) recoveryPending.value = true
   }
 
@@ -70,6 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
           }
           if (recoveryUserId && value?.user.id !== recoveryUserId) recoveryReady.value = false
           applySession(value)
+          error.value = ''
         })
         const restored = await authService.restoreSession()
         if (!disposed && revision === started) applySession(restored)
@@ -92,6 +133,7 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = ''
     try {
       await initialize()
+      await reconciliation
       if (disposed || status.value === 'error') throw new Error('Authentication unavailable')
       return await operation()
     } catch {
@@ -143,7 +185,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
       // Require explicit email/password login after confirming in this staged flow.
       await authService.logout()
-      if (!disposed) applySession(null)
+      if (!disposed) { clearRecoveryMarker(); applySession(null) }
     }, 'Could not complete email confirmation. Try logging in or request another email.')
   }
 
@@ -212,7 +254,7 @@ export const useAuthStore = defineStore('auth', () => {
     recoveryPending.value = false
   })
 
-  return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore,
+  return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore, sessionChecking, reconcileSession,
     initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil, resetCooldownUntil,
     recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery }
 })

@@ -38,16 +38,26 @@ const { showPrompt, applying, reloadRequired, error: updateError, later, updateN
   auth.coreAllowed && !isAuthPreviewRoute(route.path) &&
   !hasUpdateBlockers.value && pendingMutations.value === 0 && queryClient.isMutating() === 0,
 )
+async function resume() {
+  await auth.reconcileSession()
+  if (canUseLocation()) void location.refresh()
+}
 function onVisibilityChange() {
-  if (canUseLocation() && document.visibilityState === 'visible') void location.refresh()
+  if (document.visibilityState === 'visible') void resume()
 }
 function onPageShow(event: PageTransitionEvent) {
-  if (canUseLocation() && event.persisted) void location.refresh()
+  if (event.persisted) void resume()
+}
+function onOnline() { void auth.reconcileSession(true) }
+function onStorage(event: StorageEvent) {
+  if (event.key === 'taevago.recovery.pending' || event.key === null) void auth.reconcileSession()
 }
 onMounted(() => {
   if (canUseLocation()) void location.ensure()
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('pageshow', onPageShow)
+  window.addEventListener('online', onOnline)
+  window.addEventListener('storage', onStorage)
 })
 watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed, oldId]) => {
   if ((wasAllowed && !allowed) || id !== oldId) {
@@ -59,11 +69,13 @@ watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed
     void router.replace({ path: '/login', query: { returnTo: safeReturnPath(route.path) } })
   }
   if (allowed && !isAuthPreviewRoute(route.path)) void location.ensure()
-}, { flush: 'post' })
+}, { flush: 'pre' })
 watch(() => route.path, () => { if (canUseLocation()) void location.ensure() })
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('pageshow', onPageShow)
+  window.removeEventListener('online', onOnline)
+  window.removeEventListener('storage', onStorage)
 })
 </script>
 

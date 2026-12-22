@@ -13,7 +13,8 @@
         </section>
         <section v-else-if="auth.hasSession" class="notice">
           <p v-if="canContinue">You are already signed in.</p>
-          <p v-else>Complete account verification or password recovery before continuing.</p>
+          <p v-else>Complete verification or recovery, or renew your session before continuing.</p>
+          <button v-if="!canContinue && !auth.recoveryPending" type="button" :disabled="auth.busy || auth.sessionChecking" @click="retrySession">{{ auth.sessionChecking ? 'Checking…' : 'Retry session' }}</button>
           <button v-if="canContinue" class="primary" type="button" :disabled="auth.busy || submitting" @click="continueToApp">Continue to Taevago</button>
           <button class="sign-out" type="button" :disabled="auth.busy || submitting" @click="signOut">Sign out</button>
         </section>
@@ -61,11 +62,15 @@ const submitting = ref(false)
 const failure = ref('')
 let generation = 0
 
-const canContinue = computed(() => auth.hasSession && !!auth.user?.email_confirmed_at &&
-  !auth.recoveryPending && typeof auth.session?.expires_at === 'number' &&
-  auth.session.expires_at > Date.now() / 1000)
+const canContinue = computed(() => auth.coreAllowed)
 
 async function initialize() { await auth.initialize() }
+async function retrySession() {
+  failure.value = ''
+  await auth.reconcileSession(true)
+  if (auth.canAccessCore()) await continueToApp()
+  else failure.value = 'Session unavailable. Sign out and log in again, or retry when online.'
+}
 onMounted(() => { void initialize() })
 
 function clearPassword() {
@@ -83,7 +88,7 @@ onIonViewWillLeave(clearForm)
 onBeforeUnmount(clearForm)
 
 async function continueToApp() {
-  if (!canContinue.value || !auth.session?.expires_at || auth.session.expires_at <= Date.now() / 1000) {
+  if (!auth.canAccessCore()) {
     failure.value = 'A verified, active session is required. Please sign out and log in again.'
     return
   }
