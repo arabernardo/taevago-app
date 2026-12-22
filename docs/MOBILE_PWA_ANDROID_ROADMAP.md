@@ -624,3 +624,7 @@ Original estimates (before moving real maps earlier): installable prototype roug
 Keep Ionic Vue and TypeScript. Capacitor is already configured, so a separate Android frontend is unnecessary. A PWA and APK are realistic after setup and build verification. The project is not ready for public use until real location, data, availability, maps or a reliable list alternative, authentication and moderation are addressed.
 
 This is a source-based review, not a runtime test. The build, automated tests, actual screen rendering and physical Android behavior were not verified. New paths, provider choices, settings and estimates are proposals. This Markdown document adapts the original review into static tables and checklists; interactive diagrams and controls are omitted. No application code or dependencies were changed as part of the review.
+
+### B5A live registration smoke test — 2026-12-22
+
+Owner reported 15/15 passed: default Welcome, registration navigation, real signup, confirmation email delivery, confirmation callback, Auth user creation, automatic profile row, login, Explore navigation, actual display name, actual email, zero initial demo points, zero initial contributions, session persistence after refresh and after browser restart. This confirms the tested single-account localhost flow. B5A.12 automated verification, two-account isolation, password recovery, account deletion, hosted redirects and public email delivery readiness remain separate acceptance requirements.
