@@ -5,7 +5,7 @@ const routes: RouteRecordRaw[] = [
   // Staged authentication screens; mandatory entry/route enforcement follows in B5A.10.
   { path: '/', redirect: '/tabs/explore' },
   { path: '/welcome', component: () => import('@/views/WelcomePage.vue') },
-  { path: '/register', component: () => import('@/views/AuthPreviewPage.vue'), props: { mode: 'register' } },
+  { path: '/register', component: () => import('@/views/RegisterPage.vue') },
   { path: '/login', component: () => import('@/views/AuthPreviewPage.vue'), props: { mode: 'login' } },
   {
     path: '/tabs/',

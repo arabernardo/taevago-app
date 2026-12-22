@@ -3,12 +3,14 @@ import { createApp, h, nextTick, type App } from 'vue'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import WelcomePage from './WelcomePage.vue'
 import AuthPreviewPage from './AuthPreviewPage.vue'
+import RegisterPage from './RegisterPage.vue'
+import { createPinia } from 'pinia'
 import { isAuthPreviewRoute } from '@/config/authRoutes'
 
 vi.mock('@ionic/vue', async () => {
   const { defineComponent, h } = await import('vue')
   const wrapper = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })
-  return { IonPage: wrapper, IonContent: wrapper, IonIcon: wrapper }
+  return { IonPage: wrapper, IonContent: wrapper, IonIcon: wrapper, onIonViewWillLeave: () => {} }
 })
 
 let app: App | undefined
@@ -19,14 +21,14 @@ describe('account-first welcome preview', () => {
   it.each([['Create an account', '/register'], ['Log in', '/login']])('links %s to %s without guest access', async (label, path) => {
     const router = createRouter({ history: createMemoryHistory(), routes: [
       { path: '/welcome', component: WelcomePage },
-      { path: '/register', component: AuthPreviewPage, props: { mode: 'register' } },
+      { path: '/register', component: RegisterPage },
       { path: '/login', component: AuthPreviewPage, props: { mode: 'login' } },
     ] })
     await router.push('/welcome')
     await router.isReady()
     root = document.createElement('div')
     document.body.append(root)
-    app = createApp({ render: () => h(RouterView) }).use(router)
+    app = createApp({ render: () => h(RouterView) }).use(router).use(createPinia())
     app.mount(root)
     const links = [...root.querySelectorAll('a')]
     expect(links.map(link => link.getAttribute('href'))).toEqual(['/register', '/login'])
@@ -36,7 +38,7 @@ describe('account-first welcome preview', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
     await nextTick()
     expect(root.textContent).toContain('Back to welcome')
-    expect(root.textContent).toContain('not available')
+    expect(root.textContent).toContain(path === '/register' ? 'Join Taevago' : 'not available')
   })
   it('recognizes only staged public paths, not core or unknown routes', () => {
     for (const path of ['/welcome', '/login/', '/REGISTER']) expect(isAuthPreviewRoute(path)).toBe(true)
