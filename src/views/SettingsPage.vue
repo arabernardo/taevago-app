@@ -61,7 +61,7 @@
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import { IonPage, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonToggle, onIonViewWillLeave } from '@ionic/vue'
 import { personOutline, mailOutline, logOutOutline, trashOutline } from 'ionicons/icons'
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
@@ -70,7 +70,7 @@ import { appEnvironment } from '@/config/environment'
 import { resetMockData } from '@/repositories'
 import { updateAccountDisplayName, readAccountProfile, validateDisplayName } from '@/services/profile'
 import { showToast } from '@/utils/toast'
-import { useUpdateGuard } from '@/composables/useUpdateGuard'
+import { useUpdateBlocker } from '@/composables/useUpdateGuard'
 const auth = useAuthStore()
 const qc = useQueryClient()
 const settings = useSettingsStore()
@@ -99,7 +99,7 @@ async function confirmAction() {
   finally { pending.value = false; password.value = ''; confirmation.value = '' }
 }
 
-useUpdateGuard(computed(() => !!action.value || pending.value))
+useUpdateBlocker(() => !!action.value || pending.value)
 async function openEdit() {
   if (pending.value || !auth.canAccessCore()) return
   clearAction(); action.value = 'edit'
