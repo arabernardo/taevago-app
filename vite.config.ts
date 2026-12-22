@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { VitePWA } from 'vite-plugin-pwa'
 import { resolveEnvironment } from './src/config/environmentPolicy'
 
 export default defineConfig(({ command, mode }) => {
@@ -12,7 +13,35 @@ export default defineConfig(({ command, mode }) => {
   }
 
   return {
-    plugins: [vue()],
+    plugins: [
+      vue(),
+      // Build installation metadata now; B4 will explicitly register the
+      // service worker on the web only. No worker in dev or Vitest.
+      ...(command === 'build' ? [VitePWA({
+        injectRegister: null,
+        registerType: 'prompt',
+        devOptions: { enabled: false },
+        includeAssets: ['favicon.ico'],
+        manifest: {
+          id: '/',
+          name: 'Taevago',
+          short_name: 'Taevago',
+          description: 'Find nearby comfort rooms when you need them.',
+          lang: 'en',
+          theme_color: '#0f9d8a',
+          background_color: '#f6f7f9',
+          display: 'standalone',
+          start_url: '/tabs/explore',
+          scope: '/',
+          orientation: 'any',
+          icons: [
+            { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+      })] : []),
+    ],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     build: {
       // @ionic/vue registers every Ionic component eagerly, so the framework chunk

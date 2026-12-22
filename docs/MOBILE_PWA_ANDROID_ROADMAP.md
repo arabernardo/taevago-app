@@ -16,7 +16,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
 | A6 — Emergency reliability | Implemented; automated verification passed (164/164); manual acceptance deferred |
 | A7 — Physical phone browser testing | Deferred to consolidated acceptance |
-| B — PWA and Vercel | B3 artwork/favicon/assets implemented; manifest wiring pending B1/B2 |
+| B — PWA and Vercel | B1–B3 implemented; build/manifest checks passed; B4 next; manual acceptance deferred |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 | E — User guide with screenshots | Planned; capture during consolidated acceptance and finalize before release |
@@ -322,16 +322,21 @@ Open the displayed network address on a phone on the same Wi-Fi. Use HTTPS hosti
 A Progressive Web App is a website that can be installed and launched like an application.
 
 ### B1. Add PWA package
-- [ ] Install a vite-plugin-pwa version compatible with Vite 5, or upgrade Vite first.
+- [x] Pin vite-plugin-pwa 2.0.0 (supports Vite 5 and Node 20.19+; continue using Node 22+ for MapLibre). Existing Vite 5 and Capacitor 6 versions are unchanged.
+- [x] Install from the updated lockfile after pulling: `npm ci`.
+- [x] Generate installation metadata only for builds; development and automated unit tests do not activate the PWA plugin. B4 handles explicit browser-only worker registration.
+- [ ] Before public release, review and remediate dependency audit findings with compatible upgrades, including existing Vite/Capacitor CLI/test dependencies and the PWA build-time Workbox/glob chain. Baseline audit reported 19 affected packages (8 moderate, 7 high, 4 critical); after B1 there are 21 (10 moderate, 7 high, 4 critical). The two added findings are vite-plugin-pwa and workbox-build inheriting the glob advisory in build tooling. Audit counts are point-in-time and include dependency-chain findings. Do not run `npm audit fix --force` blindly.
 - Files: package.json, package-lock.json, vite.config.ts.
 - A plugin adds capabilities to existing software.
 
 ### B2. Manifest
-- [ ] Configure manifest in vite.config.ts and metadata in index.html.
+- [x] Configure manifest in vite.config.ts and metadata in index.html. Generate dist/manifest.webmanifest and its HTML link with the build plugin; no separate hand-maintained manifest.
+- [x] Set a stable app identity (`id: '/'`), English language and the approved metadata below. Add theme color, description, Apple home-screen title and touch icon to the existing HTML without changing the viewport or favicon.
+- [x] Keep `injectRegister: null`: the plugin emits a service-worker file but does not register it. Offline loading begins in B4; update handling is B5. The production preview is not yet the final install/offline acceptance test.
 
 A manifest tells the browser the app name, icons, colors and launch behavior.
 
-| Setting | Proposed value |
+| Setting | Implemented value |
 |---|---|
 | Name / short name | Taevago |
 | Description | Find nearby comfort rooms when you need them. |
@@ -350,10 +355,15 @@ Standalone hides the usual browser address bar.
 - [x] Reference favicon in index.html using the Vite base URL to replace the default browser globe.
 - [x] Verify asset dimensions, opaque maskable background, safe-area clearance, typecheck, automated tests, production build and preview HTTP availability.
 - [ ] Visually verify browser favicon and launcher appearances during final consolidated acceptance.
-- [ ] Reference PWA icons in vite.config.ts when B1/B2 are implemented.
+- [x] Reference the approved 192×192 and 512×512 regular PNGs (`purpose: any`) and separate 512×512 maskable PNG (`purpose: maskable`) in the generated manifest. Add the existing 192×192 Apple touch icon; no artwork changes.
 - Reuse the approved artwork for Android C6 when the native project exists.
 
-A maskable icon adapts to different launcher shapes; the symbol is padded to remain inside the central 80% diameter safe circle. PWA manifest registration remains B1/B2; Android-specific launcher resources remain C6.
+A maskable icon adapts to different launcher shapes; the symbol is padded to remain inside the central 80% diameter safe circle. PWA manifest references are implemented; Android-specific launcher resources remain C6.
+
+B1–B3 verification:
+- [x] TypeScript check, all 164 existing automated tests and production build pass.
+- [x] `npm run verify:pwa` checks the emitted manifest fields, launch route, all three icon dimensions and exact approved artwork, favicon/HTML links, and absence of automatic worker registration.
+- [ ] Consolidated manual acceptance: inspect the manifest and icon previews on the hosted HTTPS build, verify the correct tab and installed icon (including maskable crops), app name/colors, launch route, standalone mode, no desktop frame, portrait/landscape and prior A1–A6 behavior. Confirm no unwanted reload or development worker. Complete installation, offline and updates after B4–B6 in B7; confirm native launcher branding in C6/C7.
 
 ### B4. Offline support
 - [ ] Configure service worker generation in vite.config.ts and web-only registration in src/main.ts.
@@ -524,7 +534,7 @@ User-generated content is information contributed by users.
 | Order | Task | Rough effort |
 |---|---|---|
 | 1 | Baseline, mobile layout and viewport | Part of 2–3 days |
-| 1a | B3 icon design, favicon and reusable assets | Implemented; manifest wiring remains later |
+| 1a | B3 icon design, favicon and reusable assets | Implemented; manifest wiring completed in B1–B2 |
 | 2 | Location and emergency reliability | Part of 2–3 days |
 | 2a | Real map, markers, location picker and navigation | 2–5 days (rough estimate) |
 | 3 | Deploy labeled demo and PWA | 1–2 days |

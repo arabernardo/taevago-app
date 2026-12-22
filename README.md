@@ -130,9 +130,38 @@ silhouette, on the primary brand color `#0f9d8a`. The favicon is configured in
 | `public/icons/icon-512.png` | PWA standard icon |
 | `public/icons/maskable-512.png` | Opaque, padded PWA icon for launcher masks |
 
-The PWA manifest will reference the 192/512 icons and the maskable icon when
-B1/B2 are implemented. Reuse the master for native Android launcher assets in
-C6. Browser/PWA/Android visual checks are deferred to final acceptance.
+The generated PWA manifest references the 192/512 regular icons and the separate
+512 maskable icon. The existing 192 icon is also the Apple touch icon. Reuse
+the master for native Android launcher assets in C6. Browser/PWA/Android visual
+checks are deferred to final acceptance.
+
+## PWA setup (B1–B3)
+
+Use Node.js 22 or newer and reinstall from the branch lockfile after pulling
+new dependencies:
+
+```sh
+npm ci
+npm run build
+npm run verify:pwa
+npm run preview
+```
+
+The pinned `vite-plugin-pwa@2.0.0` integrates with the existing Vite 5 build.
+The production build creates `dist/manifest.webmanifest`, links it from the
+HTML, and copies the approved icons. The manifest describes Taevago's name,
+colors, app identity, standalone display, `/tabs/explore` launch route and
+both phone orientations. Development does not generate or register a worker.
+
+B1–B3 prepare installation metadata; the generated service worker is
+intentionally not registered yet. B4 adds web-only registration and offline
+loading, B5 adds controlled updates, B6 covers HTTPS hosting and route
+fallback, and B7 verifies installation. A browser's install option depends
+on its requirements; do not assume an emitted manifest alone verifies
+installability. No paid provider or new account is required for this step.
+
+Review `npm audit` before public release. Do not use `npm audit fix --force`
+to upgrade the Vite/Capacitor toolchain without compatibility testing.
 
 ## Architecture rules
 - **Pages never import a concrete data source.** They use `src/composables/queries.ts` (TanStack Query) which calls `src/repositories/index.ts`.
