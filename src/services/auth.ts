@@ -1,0 +1,40 @@
+import { getSupabaseClient } from './supabase'
+import type { AuthListener, RegistrationInput, RegistrationResult } from '@/types/auth'
+
+function callbackUrl() {
+  // Web/PWA only for now. Native redirects will be integrated in Phase C.
+  return new URL('/auth/callback', window.location.origin).href
+}
+
+export const authService = {
+  async restoreSession() {
+    const { data, error } = await getSupabaseClient().auth.getSession()
+    if (error) throw error
+    return data.session
+  },
+  subscribe(listener: AuthListener) {
+    const { data } = getSupabaseClient().auth.onAuthStateChange(listener)
+    return () => data.subscription.unsubscribe()
+  },
+  async login(email: string, password: string) {
+    const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+      email: email.trim(), password,
+    })
+    if (error) throw error
+    return data.session
+  },
+  async register(input: RegistrationInput): Promise<RegistrationResult> {
+    const displayName = input.displayName.trim()
+    if (!displayName || Array.from(displayName).length > 80) throw new Error('Invalid display name')
+    const { data, error } = await getSupabaseClient().auth.signUp({
+      email: input.email.trim(), password: input.password,
+      options: { data: { display_name: displayName }, emailRedirectTo: callbackUrl() },
+    })
+    if (error) throw error
+    return { needsEmailVerification: !data.session }
+  },
+  async logout() {
+    const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' })
+    if (error) throw error
+  },
+}

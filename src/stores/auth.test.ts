@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
+import type { Session } from '@supabase/supabase-js'
+import type { AuthListener } from '@/types/auth'
+const service = vi.hoisted(() => ({
+  subscribe: vi.fn(), restoreSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
+}))
+vi.mock('@/services/auth', () => ({ authService: service }))
+import { useAuthStore } from './auth'
+
+let pinia: Pinia
+let listener: AuthListener
+const unsubscribe = vi.fn()
+const session = { user: { id: 'a' }, expires_at: 9999999999 } as Session
+beforeEach(() => {
+  vi.resetAllMocks()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  service.subscribe.mockImplementation((fn: AuthListener) => { listener = fn; return unsubscribe })
+  service.restoreSession.mockResolvedValue(null)
+})
+afterEach(() => disposePinia(pinia))
+
+describe('auth state foundation', () => {
+  it('starts idle, restores once and deduplicates initialization', async () => {
+    const store = useAuthStore()
+    expect(store.status).toBe('idle')
+    service.restoreSession.mockResolvedValue(session)
+    await Promise.all([store.initialize(), store.initialize()])
+    expect(store.user?.id).toBe('a')
+    expect(store.hasSession).toBe(true)
+    expect(service.subscribe).toHaveBeenCalledOnce()
+    expect(service.restoreSession).toHaveBeenCalledOnce()
+  })
+  it('does not overwrite a newer event with a stale restoration result', async () => {
+    let finish!: (value: Session | null) => void
+    service.restoreSession.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    const store = useAuthStore()
+    const pending = store.initialize()
+    await Promise.resolve()
+    listener('SIGNED_IN', session)
+    listener('INITIAL_SESSION', null)
+    finish(null)
+    await pending
+    expect(store.user?.id).toBe('a')
+  })
+  it('handles token refresh, recovery and signout events', async () => {
+    const store = useAuthStore()
+    await store.initialize()
+    listener('SIGNED_IN', session)
+    listener('TOKEN_REFRESHED', { ...session, access_token: 'new' })
+    expect(store.session?.access_token).toBe('new')
+    listener('PASSWORD_RECOVERY', session)
+    expect(store.recoveryPending).toBe(true)
+    listener('SIGNED_OUT', null)
+    expect(store.status).toBe('signed-out')
+    expect(store.recoveryPending).toBe(false)
+  })
+  it('sanitizes initialization failure and allows retry', async () => {
+    service.restoreSession.mockRejectedValueOnce(new Error('private detail'))
+    const store = useAuthStore()
+    await store.initialize()
+    expect(store.status).toBe('error')
+    expect(store.error).not.toContain('private detail')
+    expect(unsubscribe).toHaveBeenCalledOnce()
+    await store.initialize()
+    expect(store.status).toBe('signed-out')
+  })
+  it('does not fabricate a session for email registration', async () => {
+    service.register.mockResolvedValue({ needsEmailVerification: true })
+    const store = useAuthStore()
+    expect(await store.register({ email: 'a@example.com', password: 'password', displayName: 'Alice' }))
+      .toEqual({ needsEmailVerification: true })
+    expect(store.hasSession).toBe(false)
+  })
+  it('prevents overlapping auth actions and clears busy on failure', async () => {
+    const store = useAuthStore()
+    service.login.mockRejectedValue(new Error('private detail'))
+    const first = store.login('a@example.com', 'password')
+    await expect(store.login('b@example.com', 'password')).rejects.toThrow('busy')
+    await expect(first).rejects.toThrow('Could not log in')
+    expect(store.error).not.toContain('private detail')
+    expect(store.busy).toBe(false)
+  })
+  it('clears session after successful logout and unsubscribes on disposal', async () => {
+    const store = useAuthStore()
+    service.restoreSession.mockResolvedValue(session)
+    await store.initialize()
+    service.logout.mockResolvedValue(undefined)
+    await store.logout()
+    expect(store.hasSession).toBe(false)
+    store.$dispose()
+    expect(unsubscribe).toHaveBeenCalledOnce()
+    listener('SIGNED_IN', session)
+    expect(store.session).toBeNull()
+  })
+})

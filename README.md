@@ -295,4 +295,8 @@ do not deploy it as an authenticated demo until B5A is complete.
 
 ### Profiles (B5A.3)
 
-See [database setup](supabase/README.md) for the versioned profiles migration and rollback-only RLS test. Apply to the dedicated development project before authentication service integration. Database execution is pending owner verification.
+See [database setup](supabase/README.md) for the versioned profiles migration and rollback-only RLS test. Apply to the dedicated development project before authentication service integration. Database migration and security verification accepted (10/10 user checks).
+
+### Auth state foundation (B5A.4)
+
+`src/services/auth.ts` wraps SDK session restoration, auth subscriptions, email/password registration/login and local signout. `src/stores/auth.ts` owns UI session state, safe error messages, single initialization and subscription cleanup. No screens or router are wired yet. Local session state is not server authorization; verification, callbacks, expiry, account-specific cache cleanup and route enforcement remain later B5A tasks. Run `npm run go:preview` to execute frontend verification; implementation environment lacks registry access.
