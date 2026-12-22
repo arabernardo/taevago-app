@@ -18,7 +18,7 @@
           <router-link class="action secondary" to="/login">Log in</router-link>
           <p class="account-note">An account is required to use Taevago.</p>
         </div>
-        <p class="demo-note">Development preview — sample restroom data. Account screens are being prepared.</p>
+        <p class="demo-note">Development preview — sample restroom data. Use a verified test account.</p>
       </main>
     </ion-content>
   </ion-page>

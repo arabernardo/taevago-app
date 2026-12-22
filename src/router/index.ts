@@ -2,8 +2,7 @@ import { createRouter, createWebHistory } from '@ionic/vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
-  // Staged authentication screens; mandatory entry/route enforcement follows in B5A.10.
-  { path: '/', redirect: '/tabs/explore' },
+  { path: '/', component: () => import('@/views/EntryPage.vue') },
   { path: '/welcome', component: () => import('@/views/WelcomePage.vue') },
   { path: '/register', component: () => import('@/views/RegisterPage.vue') },
   { path: '/login', component: () => import('@/views/LoginPage.vue') },

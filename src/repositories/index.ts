@@ -1,3 +1,4 @@
+import { guardRepository, requireRepositoryAccess } from './access'
 import { appEnvironment } from '@/config/environment'
 import { resetDb } from './mock/db'
 import { MockPlaceRepository } from './mock/MockPlaceRepository'
@@ -16,11 +17,12 @@ export const dataSource = appEnvironment.dataSource
 /** Reset is a developer action, not a normal repository capability. */
 export function resetMockData(): boolean {
   if (!appEnvironment.allowDevTools || dataSource !== 'mock') return false
+  requireRepositoryAccess()
   resetDb()
   return true
 }
 
-export const placeRepo: PlaceRepository = new MockPlaceRepository()
-export const reviewRepo: ReviewRepository = new MockReviewRepository()
-export const reportRepo: ReportRepository = new MockReportRepository()
-export const profileRepo: ProfileRepository = new MockProfileRepository()
+export const placeRepo: PlaceRepository = guardRepository(new MockPlaceRepository())
+export const reviewRepo: ReviewRepository = guardRepository(new MockReviewRepository())
+export const reportRepo: ReportRepository = guardRepository(new MockReportRepository())
+export const profileRepo: ProfileRepository = guardRepository(new MockProfileRepository())

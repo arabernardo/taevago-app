@@ -5,6 +5,9 @@ import { Capacitor } from '@capacitor/core'
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
+import { installAuthGuard } from './router/authGuard'
+import { useAuthStore } from './stores/auth'
+import { installRepositoryAccess } from './repositories/access'
 import { appEnvironment } from './config/environment'
 import { queryDefaultsFor } from './config/queryDefaults'
 
@@ -29,9 +32,14 @@ const showPhoneFrame = appEnvironment.allowDevTools && !isNative && !isStandalon
 
 document.documentElement.classList.toggle('web-phone-frame', showPhoneFrame)
 
+const pinia = createPinia()
+const auth = useAuthStore(pinia)
+installAuthGuard(router, auth)
+installRepositoryAccess(() => auth.canAccessCore() ? auth.user?.id ?? null : null)
+
 const app = createApp(App)
   .use(IonicVue)
-  .use(createPinia())
+  .use(pinia)
   .use(VueQueryPlugin, {
     queryClientConfig: { defaultOptions: queryDefaultsFor(appEnvironment.dataSource) },
   })

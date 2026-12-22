@@ -46,12 +46,14 @@
 <script setup lang="ts">
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { safeReturnPath } from '@/config/authAccess'
 import { validateLogin, type LoginFields, type LoginErrors } from '@/config/login'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const fields = reactive<LoginFields>({ email: '', password: '' })
 const errors = ref<LoginErrors>({})
 const showPassword = ref(false)
@@ -86,8 +88,7 @@ async function continueToApp() {
     return
   }
   clearPassword()
-  // Fixed internal destination; arbitrary return URLs are not accepted.
-  await router.replace('/tabs/explore')
+  await router.replace(safeReturnPath(route.query.returnTo))
 }
 async function submit() {
   if (submitting.value || auth.busy || auth.status !== 'signed-out') return

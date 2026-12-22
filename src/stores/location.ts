@@ -37,6 +37,14 @@ export const useLocationStore = defineStore('location', () => {
   let generation = 0
   let pending: Promise<void> | null = null
 
+  function clear() {
+    generation++
+    pending = null
+    fix.value = null
+    failure.value = null
+    loading.value = false
+  }
+
   function refresh(): Promise<void> {
     if (pending) return pending
     const request = ++generation
@@ -92,6 +100,6 @@ export const useLocationStore = defineStore('location', () => {
     void refresh()
   }, { flush: 'sync' })
 
-  return { fix, position, loading, error, contributionIssue, emergencyIssue, clockMinute, refresh, ensure,
+  return { fix, position, loading, error, contributionIssue, emergencyIssue, clockMinute, refresh, ensure, clear,
     requireContributionPosition, requireEmergencyPosition }
 })

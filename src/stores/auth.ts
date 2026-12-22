@@ -3,6 +3,7 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { Session } from '@supabase/supabase-js'
 import { authService } from '@/services/auth'
 import { markRecovery, hasRecoveryMarker, clearRecoveryMarker, RECOVERY_WINDOW_MS, validateNewPassword } from '@/config/passwordRecovery'
+import { eligibleSession } from '@/config/authAccess'
 import type { AuthStatus, RegistrationInput } from '@/types/auth'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -18,8 +19,14 @@ export const useAuthStore = defineStore('auth', () => {
   let recoveryDeadline = 0
   const user = computed(() => session.value?.user ?? null)
   // A local session is UI state, not proof of server authorization.
-  // B5A.10/11/15 will enforce verification, expiry and offline route policy.
+  // The UI gate checks expiry at action boundaries; server authorization is separate.
   const hasSession = computed(() => status.value === 'signed-in' && !!session.value)
+  const clock = ref(Date.now())
+  const timer = setInterval(() => { clock.value = Date.now() }, 1000)
+  const coreAllowed = computed(() => status.value === 'signed-in' && !busy.value && eligibleSession(session.value, recoveryPending.value, clock.value))
+  function canAccessCore() {
+    return status.value === 'signed-in' && !busy.value && eligibleSession(session.value, recoveryPending.value || hasRecoveryMarker())
+  }
   let unsubscribe: (() => void) | undefined
   let initialization: Promise<void> | undefined
   let revision = 0
@@ -198,13 +205,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   onScopeDispose(() => {
     disposed = true
+    clearInterval(timer)
     unsubscribe?.()
     unsubscribe = undefined
     session.value = null
     recoveryPending.value = false
   })
 
-  return { status, session, user, hasSession, busy, error, recoveryPending,
+  return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore,
     initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil, resetCooldownUntil,
     recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery }
 })
