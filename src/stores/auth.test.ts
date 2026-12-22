@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import type { AuthListener } from '@/types/auth'
 const service = vi.hoisted(() => ({
   subscribe: vi.fn(), restoreSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
+  exchangeConfirmationCode: vi.fn(), resendConfirmation: vi.fn(),
 }))
 vi.mock('@/services/auth', () => ({ authService: service }))
 import { useAuthStore } from './auth'
@@ -93,5 +94,59 @@ describe('auth state foundation', () => {
     expect(unsubscribe).toHaveBeenCalledOnce()
     listener('SIGNED_IN', session)
     expect(store.session).toBeNull()
+  })
+})
+
+describe('email confirmation session snapshot', () => {
+  const verified = { ...session, user: { ...session.user, email_confirmed_at: '2026-12-22T00:00:00Z' } }
+  it('accepts the SDK result when no auth event arrives and signs out', async () => {
+    service.exchangeConfirmationCode.mockResolvedValue(verified)
+    service.logout.mockResolvedValue(undefined)
+    const store = useAuthStore()
+    await store.exchangeConfirmationCode('example-code')
+    expect(service.logout).toHaveBeenCalledOnce()
+    expect(store.session).toBeNull()
+  })
+  it('accepts a matching newer authentication event', async () => {
+    service.exchangeConfirmationCode.mockImplementation(async () => {
+      listener('SIGNED_IN', verified)
+      return verified
+    })
+    service.logout.mockResolvedValue(undefined)
+    const store = useAuthStore()
+    await store.exchangeConfirmationCode('example-code')
+    expect(service.logout).toHaveBeenCalledOnce()
+    expect(store.session).toBeNull()
+  })
+  it('does not overwrite a newer signed-out event', async () => {
+    service.exchangeConfirmationCode.mockImplementation(async () => {
+      listener('SIGNED_IN', verified)
+      listener('SIGNED_OUT', null)
+      return verified
+    })
+    const store = useAuthStore()
+    await expect(store.exchangeConfirmationCode('example-code')).rejects.toThrow('Could not complete email confirmation')
+    expect(service.logout).not.toHaveBeenCalled()
+    expect(store.session).toBeNull()
+  })
+  it('rejects a different account returned by an auth event', async () => {
+    service.exchangeConfirmationCode.mockImplementation(async () => {
+      listener('SIGNED_IN', { ...verified, user: { ...verified.user, id: 'b' } })
+      return verified
+    })
+    const store = useAuthStore()
+    await expect(store.exchangeConfirmationCode('example-code')).rejects.toThrow('Could not complete email confirmation')
+    expect(service.logout).not.toHaveBeenCalled()
+    expect(store.user?.id).toBe('b')
+  })
+  it('rejects a recovery session even if the email is confirmed', async () => {
+    service.exchangeConfirmationCode.mockImplementation(async () => {
+      listener('PASSWORD_RECOVERY', verified)
+      return verified
+    })
+    const store = useAuthStore()
+    await expect(store.exchangeConfirmationCode('example-code')).rejects.toThrow('Could not complete email confirmation')
+    expect(service.logout).not.toHaveBeenCalled()
+    expect(store.recoveryPending).toBe(true)
   })
 })

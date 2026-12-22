@@ -20,6 +20,11 @@ export const useAuthStore = defineStore('auth', () => {
   let revision = 0
   let disposed = false
 
+  // Read fresh state after async SDK operations; auth events may change the ref.
+  function readSession(): Session | null {
+    return session.value
+  }
+
   function applySession(value: Session | null) {
     session.value = value
     status.value = value ? 'signed-in' : 'signed-out'
@@ -108,9 +113,10 @@ export const useAuthStore = defineStore('auth', () => {
       const started = revision
       const result = await authService.exchangeConfirmationCode(code)
       if (!disposed && revision === started) applySession(result)
-      if (!result || !session.value || session.value.user.id !== result.user.id ||
-          !session.value.user.email_confirmed_at || recoveryPending.value ||
-          typeof session.value.expires_at !== 'number' || session.value.expires_at <= Date.now() / 1000) {
+      const current = readSession()
+      if (!result || !current || current.user.id !== result.user.id ||
+          !current.user.email_confirmed_at || recoveryPending.value ||
+          typeof current.expires_at !== 'number' || current.expires_at <= Date.now() / 1000) {
         throw new Error('Verified session unavailable')
       }
       // Require explicit email/password login after confirming in this staged flow.
