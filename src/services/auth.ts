@@ -33,6 +33,18 @@ export const authService = {
     if (error) throw error
     return { needsEmailVerification: !data.session }
   },
+  async resendConfirmation(email: string) {
+    const { error } = await getSupabaseClient().auth.resend({
+      type: 'signup', email: email.trim(),
+      options: { emailRedirectTo: callbackUrl() },
+    })
+    if (error) throw error
+  },
+  async exchangeConfirmationCode(code: string) {
+    const { data, error } = await getSupabaseClient().auth.exchangeCodeForSession(code)
+    if (error) throw error
+    return data.session
+  },
   async logout() {
     const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' })
     if (error) throw error

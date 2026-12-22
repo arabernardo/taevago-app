@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
   const busy = ref(false)
   const error = ref('')
   const recoveryPending = ref(false)
+  const verificationCooldownUntil = ref(0)
   const user = computed(() => session.value?.user ?? null)
   // A local session is UI state, not proof of server authorization.
   // B5A.10/11/15 will enforce verification, expiry and offline route policy.
@@ -92,6 +93,32 @@ export const useAuthStore = defineStore('auth', () => {
     }, 'Could not create an account. Check your details and try again.')
   }
 
+  function resendConfirmation(email: string) {
+    return run(async () => {
+      if (session.value || Date.now() < verificationCooldownUntil.value) throw new Error('Resend unavailable')
+      // Cool down even on provider rejection to prevent repeated attempts.
+      verificationCooldownUntil.value = Date.now() + 60_000
+      await authService.resendConfirmation(email)
+    }, 'Could not resend confirmation. Please wait and try again.')
+  }
+
+  function exchangeConfirmationCode(code: string) {
+    return run(async () => {
+      if (session.value || recoveryPending.value) throw new Error('Sign out before confirming another account')
+      const started = revision
+      const result = await authService.exchangeConfirmationCode(code)
+      if (!disposed && revision === started) applySession(result)
+      if (!result || !session.value || session.value.user.id !== result.user.id ||
+          !session.value.user.email_confirmed_at || recoveryPending.value ||
+          typeof session.value.expires_at !== 'number' || session.value.expires_at <= Date.now() / 1000) {
+        throw new Error('Verified session unavailable')
+      }
+      // Require explicit email/password login after confirming in this staged flow.
+      await authService.logout()
+      if (!disposed) applySession(null)
+    }, 'Could not complete email confirmation. Try logging in or request another email.')
+  }
+
   function logout() {
     return run(async () => {
       await authService.logout()
@@ -108,5 +135,5 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   return { status, session, user, hasSession, busy, error, recoveryPending,
-    initialize, login, register, logout }
+    initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil }
 })

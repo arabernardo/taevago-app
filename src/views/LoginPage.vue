@@ -33,6 +33,7 @@
             <button class="primary" type="submit" :disabled="submitting || auth.busy">{{ submitting ? 'Logging in…' : 'Log in' }}</button>
           </fieldset>
         </form>
+        <p v-if="!auth.hasSession"><router-link to="/verify-email">Need another confirmation email?</router-link></p>
         <p v-if="failure" role="alert" class="error">{{ failure }}</p>
         <p v-if="!auth.hasSession" class="footer">New to Taevago? <router-link to="/register">Create an account</router-link></p>
         <p class="preview-note">Development preview — use a verified test account. Password recovery and Google sign-in are coming in later authentication steps.</p>

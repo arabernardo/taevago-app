@@ -8,7 +8,8 @@
         <section v-if="completed" role="status" class="notice">
           <h2>Check your email</h2>
           <p>If registration can proceed, a confirmation email will be sent. Follow its instructions before logging in. Check your spam folder too.</p>
-          <p>Email confirmation handling is being completed in the next authentication steps.</p>
+          <p>Open the link on the same browser and origin where you registered.</p>
+          <router-link to="/verify-email">Resend verification email</router-link>
           <router-link to="/login">Go to login</router-link>
         </section>
         <form v-else novalidate @submit.prevent="submit">
