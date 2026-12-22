@@ -270,3 +270,21 @@ web/PWA/Android installation, permissions, Explore, Emergency, walking
 directions, Add CR, ratings/reports, Profile and troubleshooting. It is planned,
 not yet published; refresh it for production accounts and verified data before
 release. See [the official roadmap](docs/MOBILE_PWA_ANDROID_ROADMAP.md).
+
+## Supabase accounts foundation (B5A, in progress)
+
+Create a dedicated Supabase project and enable verified email/password registration.
+In the repository root, create the ignored `.env.local` file with:
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
+````
+
+Use the actual project URL and publishable key from the dashboard. Never use the
+secret/service-role key or database password in VITE_ variables. The new
+`src/config/supabaseConfig.ts` validator checks the public configuration without
+printing rejected credentials. SDK installation, committed npm lockfile, shared
+client, release configuration enforcement and automated verification are pending.
+The existing app still uses local mock data and has no mandatory authentication;
+do not deploy it as an authenticated demo until B5A is complete.

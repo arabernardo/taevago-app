@@ -16,7 +16,7 @@ The original audit below is retained as historical context; the roadmap reflects
 | A5 — GPS and real maps | A5.1–A5.7 implemented; automated verification passed (140/140); manual acceptance deferred |
 | A6 — Emergency reliability | Implemented; automated verification passed (164/164); manual acceptance deferred |
 | A7 — Physical phone browser testing | Deferred to consolidated acceptance |
-| B — PWA and Vercel | B1–B5 implemented; automated update/offline checks passed; B5A.1 next (mandatory accounts before B6); manual acceptance deferred |
+| B — PWA and Vercel | B1–B5 implemented; automated update/offline checks passed; B5A.1 accepted (7/7 user checks); B5A.2 configuration prepared, SDK pending; manual acceptance deferred |
 | C — Capacitor Android | Pending |
 | D — Production data and moderation | Pending |
 | E — User guide with screenshots | Planned; capture during consolidated acceptance and finalize before release |
@@ -396,8 +396,9 @@ A composable is a reusable Vue function that shares behavior. A waiting service 
 
 Decision: complete B5A before B6. Guests may access only Welcome, Login, Register, email verification/callback, password recovery/reset, Terms and Privacy. All core routes (Explore map/list, filters, Details, Emergency, directions, Add CR, reviews, confirmations, reports, points and Profile) require an authenticated account. No guest skip in deployed builds. Keep development-only test fixtures isolated; never ship an authentication bypass.
 
-- [ ] B5A.1 — Create a dedicated Supabase project on the Free plan, preferably a nearby Southeast Asia region if available. Enable email/password; configure localhost development URLs and decide email delivery/verification settings. Record public project URL and publishable key in ignored local configuration, never database password, secret/service-role key or OAuth client secret in frontend or Git. Project creation and dashboard configuration require owner access.
+- [x] B5A.1 — Create a dedicated Supabase project on the Free plan, preferably a nearby Southeast Asia region if available. Enable email/password; configure localhost development URLs and decide email delivery/verification settings. Record public project URL and publishable key in ignored local configuration, never database password, secret/service-role key or OAuth client secret in frontend or Git. Project creation and dashboard configuration require owner access. User confirmed all seven setup checks passed on 2026-12-22.
 - [ ] B5A.2 — Install compatible pinned Supabase JS SDK, configure public environment variables, shared client and validation. Fail closed in release if configuration is missing; mock restroom source is separate from real auth.
+  - Partial implementation: public environment template/types and isolated configuration validator with regression tests added. npm registry DNS failure blocked SDK install, lockfile generation, client wiring and full automated verification; B5A.2 remains open. Build-time enforcement must be connected with the SDK; existing demo is not yet authenticated. Do not deploy until B5A is complete.
 - [ ] B5A.3 — Versioned profiles migration keyed to auth.users, minimal display name, timestamps, least-privilege RLS, no client-writable points/trust. Test isolation between two accounts.
 - [ ] B5A.4 — Auth service and Pinia store, initialization/loading/error states, auth event cleanup and test doubles.
 - [ ] B5A.5 — Branded Welcome screen with Create account and Log in; no guest access; accessible mobile/landscape UI.
