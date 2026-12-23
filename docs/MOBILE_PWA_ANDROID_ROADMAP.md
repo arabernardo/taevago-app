@@ -636,3 +636,5 @@ Owner reported 15/15 passed: default Welcome, registration navigation, real sign
 Remove redundant signed-in continue screen; automatically enter Explore on normal login, preserve safe deep links. Profile gear opens separate protected Settings with edit display name (existing profile RLS), verified email, logout, deletion and developer tools. Keep deletion discoverable and confirmation unchanged. Other page redesigns deferred. Local verification pending.
 
 - B5A.14 verification hotfix: owner reported TS2345 in OAuth authorization URL validation. Reuse resolveSupabaseConfig to validate optional environment values and compare against its normalized origin. Local verification pending.
+
+- Owner accepted B5A.14 Profile/Settings refinement: 16/16 checks passed, including typecheck, automated tests, build, PWA verification, direct Explore entry, Settings navigation, display-name persistence, logout/deletion confirmation and development tools. OAuth provider configuration and live Google sign-in acceptance remain pending. Other UX redesigns deferred.
