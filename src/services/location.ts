@@ -22,7 +22,7 @@ export function normalizeLocationError(error: unknown): LocationError {
   if (error instanceof LocationError) return error
   const raw = error as { code?: unknown; message?: unknown } | null
   const message = typeof raw?.message === 'string' ? raw.message : typeof error === 'string' ? error : ''
-  // Browser numeric codes and the messages emitted by the installed Capacitor 6 plugin.
+  // Browser numeric codes and native plugin error messages.
   if (/secure origin|secure context|insecure origin/i.test(message)) {
     return new LocationError('denied', 'Location access needs HTTPS or localhost. Open the secure site, then try again.')
   }
@@ -54,8 +54,8 @@ export async function getCurrentPosition(useMock: boolean): Promise<LocationFix>
     return { position: { ...MOCK_ORIGIN }, accuracyM: 0, timestamp: Date.now(), isMock: true }
   }
 
-  // No background tracking or cached fixes. Capacitor 6 Android ignores the
-  // native getCurrentPosition timeout, so also bound the wait in this layer.
+  // No background tracking or cached fixes. Bound the wait at the app layer
+  // independently of the native plugin timeout.
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const pos = await Promise.race([

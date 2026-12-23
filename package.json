@@ -14,9 +14,10 @@
     "go:preview": "npm run typecheck && npm test && vite build && npm run verify:pwa && npx vercel --prod && npm run preview"
   },
   "dependencies": {
-    "@capacitor/app-launcher": "6.0.4",
-    "@capacitor/core": "^6.1.0",
-    "@capacitor/geolocation": "^6.0.0",
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app-launcher": "8.0.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/geolocation": "8.2.7",
     "@ionic/vue": "^8.3.0",
     "@ionic/vue-router": "^8.3.0",
     "@supabase/supabase-js": "2.120.1",
@@ -31,7 +32,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.0",
+    "@capacitor/cli": "8.7.2",
     "@vitejs/plugin-vue": "^5.1.0",
     "jsdom": "^25.0.0",
     "typescript": "~5.5.4",

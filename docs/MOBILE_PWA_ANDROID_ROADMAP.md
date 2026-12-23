@@ -468,18 +468,21 @@ Estimated basic PWA effort: 1–2 days, excluding advanced caching. No Play Cons
 ## 6. Phase C — Android with Capacitor
 
 ### C1. Existing configuration
+- [x] Reviewed capacitor.config.ts: appId ph.taevago.app, appName Taevago, webDir dist. Keep all three; no need to run cap init again. No remote server URL or cleartext override. The Android app bundles the compiled web application, rather than embedding the Vercel website.
+- [x] Added regression checks for app identity, bundled output and matching dependencies.
 
-capacitor.config.ts already contains appId ph.taevago.app, appName Taevago and webDir dist. Keep these values; no need to run cap init again. An app ID uniquely identifies the Android application.
+An app ID uniquely identifies the Android application.
 
-### C2. Version selection
-- [ ] For a local proof of concept, install matching Capacitor 6 Android package:
-```bash
-npm install @capacitor/android@6
-```
-- [ ] Before public release, upgrade to a supported Capacitor version meeting current Android requirements.
-- Files: package.json, package-lock.json, capacitor.config.ts.
+### C2. Version selection and dependencies
+- [x] Replace the original Capacitor 6 proof-of-concept plan with Capacitor 8, matching the owner's existing Node 22 / Android API 36 development workflow. Capacitor 6 and 7 are past support; Capacitor 8 is in maintenance at the time of this change. Capacitor 9 requires Node 24 and a newer Android Studio; defer that migration until needed. Recheck supported versions and Google Play target requirements before publication.
+- [x] Pin @capacitor/core, @capacitor/cli and @capacitor/android to 8.7.2, @capacitor/app-launcher to 8.0.2, and @capacitor/geolocation to 8.2.7. Native plugins use the same major version; individual plugin minor versions can differ. Regenerate the npm lockfile, preserve existing web dependencies and the owner's go:preview script.
+- [x] npm ci, Capacitor CLI version and installed package alignment, TypeScript, 406 automated tests (3 new configuration checks), production build with synthetic public demo config and PWA verification passed in the development workspace. No deployment performed. Android SDK/Gradle/emulator build and device behavior are not tested yet.
+- [ ] Owner local preparation for C3: Node 22+; Android Studio Otter 2025.2.1 or newer, Android SDK Platform 36, SDK tools/platform tools and JDK 21 (bundled in Android Studio). Android 7 / API 24 is the Capacitor 8 native minimum; current WebView capabilities and app behavior still need verification.
+- Files: package.json, package-lock.json, src/config/capacitor.test.ts, src/services/location.ts (comment only); capacitor.config.ts reviewed but unchanged.
 
-A major version is the first number of a version and often indicates compatibility changes.
+A major version is the first number of a version and often indicates compatibility changes. A lockfile records exact dependency versions for reproducible installations. Reference: [Capacitor support policy](https://capacitorjs.com/docs/main/reference/support-policy), [Capacitor 8 setup](https://capacitorjs.com/docs/v8/getting-started/environment-setup), [target SDK](https://capacitorjs.com/docs/v8/android/setting-target-sdk).
+
+Pull the current feature branch and run npm ci before C3. Use npm run preview for local-only preview; go:preview also deploys to Vercel. Native OAuth, confirmation/recovery redirects and secure session storage remain C5 tasks; do not assume existing web OAuth works inside the Android WebView or publish a native build yet.
 
 ### C3. Generate Android
 ```bash
@@ -510,7 +513,7 @@ Coarse location is approximate; fine location is more precise. Do not request ba
 |---|---|
 | Test Android Back and modal dismissal | src/router/index.ts, src/App.vue |
 | Refresh on app resume | new src/composables/useNativeApp.ts |
-| External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 6.0.4, align its major if upgrading Capacitor, test HTTPS handoff to Maps/browser and Back |
+| External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 8.0.2, keep its major aligned with Capacitor, test HTTPS handoff to Maps/browser and Back |
 | System bars and safe areas | src/theme/variables.css |
 | Keyboard | src/views/AddPlacePage.vue and modal components |
 | Persistent settings | src/composables/usePersistedRef.ts |
@@ -633,7 +636,7 @@ Original estimates (before moving real maps earlier): installable prototype roug
 ## 9. Resources
 
 - [Ionic Vue](https://ionicframework.com/docs/vue/overview)
-- [Capacitor 6](https://capacitorjs.com/docs/v6)
+- [Capacitor 8](https://capacitorjs.com/docs/v8)
 - [Android integration](https://capacitorjs.com/docs/android)
 - [Capacitor Geolocation 6](https://capacitorjs.com/docs/v6/apis/geolocation)
 - [Capacitor App Launcher 6](https://capacitorjs.com/docs/v6/apis/app-launcher)
