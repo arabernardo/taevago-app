@@ -31,6 +31,7 @@ const isStandalone = window.matchMedia('(display-mode: standalone)').matches
 const showPhoneFrame = appEnvironment.allowDevTools && !isNative && !isStandalone && frameMode !== 'off'
 
 document.documentElement.classList.toggle('web-phone-frame', showPhoneFrame)
+document.documentElement.classList.toggle('native-android', isNative && Capacitor.getPlatform() === 'android')
 
 const pinia = createPinia()
 const auth = useAuthStore(pinia)

@@ -527,8 +527,8 @@ Coarse location is approximate; fine location is more precise. See [Capacitor Ge
 | C5.1 — Android Back and modal dismissal (implemented; device acceptance pending) | src/composables/useAndroidBack.ts, src/App.vue, AddPlacePage.vue, SettingsPage.vue |
 | C5.2 — Refresh on app resume (implemented; device acceptance pending) | src/composables/useNativeApp.ts, src/App.vue |
 | C5.3 — External map navigation (implemented; device acceptance pending) | src/services/navigation.ts, src/components/WalkingDirectionsButton.vue, src/views/EmergencyPage.vue |
-| C5.4 — System bars and safe areas | src/theme/variables.css |
-| C5.5 — Keyboard | src/views/AddPlacePage.vue and modal components |
+| C5.4 — System bars and safe areas (implemented; device acceptance pending) | capacitor.config.ts, MainActivity.java, styles.xml, src/main.ts, src/theme/variables.css |
+| C5.5 — Keyboard (implemented; device acceptance pending) | AndroidManifest.xml, src/composables/useAndroidKeyboard.ts, src/App.vue |
 | C5.6 — Persistent settings | src/composables/usePersistedRef.ts |
 | C5.7 — Network status | new src/composables/useNetwork.ts |
 | C5.8 — Hide PWA install prompt | new src/composables/usePWA.ts |
@@ -560,7 +560,21 @@ App Launcher is already installed for A5.6; @capacitor/app 8.1.3 is now installe
 - [x] TypeScript, 470/470 automated tests (6 new navigation/selection/clipboard cases), production demo build with synthetic public configuration, PWA verification and Android sync passed. Android SDK compilation and actual native launch remain unverified.
 - [ ] Consolidated C7 acceptance: from Details and Emergency verify installed/enabled Maps and disabled/absent Maps browser fallback, correct destination/walking mode, device link preferences, no Maps/browser handler, launch failure retry and clipboard/selection, stale GPS guard, rapid tap prevention, Back/Home return and current eligible candidate retention after refreshed GPS, fallback when candidate is no longer eligible, offline warning, sample pin notice, portrait/landscape and browser/PWA links. Real OS handoff and clipboard behavior remain device checks.
 
-C5.4 (system bars and safe areas) is next; manual verification is deferred to the consolidated acceptance as requested by the owner.
+#### Registration password requirements (owner-reported fix, implemented)
+- [x] Registration now displays the password requirements before submission: at least eight characters, uppercase, lowercase, digit and a supported symbol. Associate the hint with the password field for accessibility. Shared client validation matches the Supabase character groups and rejects weak new passwords before calling signup/updateUser; use the same rule and visible hint for password reset. Existing login passwords are not subjected to the new-password rule.
+- [ ] Confirm the Supabase project's Auth password settings enforce the same eight-character minimum and character groups on the server; project configuration was not changed by this repository update. Consolidated acceptance: read hint before typing, reject each missing requirement, accept a compliant password, preserve show/hide, exact matching and existing login, test reset and verify provider confirmation. Web production deployment not performed here.
+
+#### C5.4 — System bars and safe areas (implemented)
+- [x] Use Capacitor 8's built-in SystemBars with CSS inset handling and viewport-fit cover hint. Keep both bars visible with dark icons on the existing light Taevago canvas, even when the device is in dark mode. Enable AndroidX edge-to-edge through WindowCompat; retain a dark navigation bar fallback on API 24–25 where dark navigation glyphs are unsupported. Use explicit light native theme. No full dark theme, no additional Capacitor status-bar dependency or API 36 opt-out.
+- [x] Mark only Android webviews with native-android; bound the application and overlays to remaining inset values on all four sides, zero the Ionic inset variables inside that native safe rectangle to prevent double padding. Older WebViews rely on Capacitor's native padding; browser/PWA layout and desktop frame remain unchanged.
+- [ ] Consolidated C7 acceptance: top/bottom system bars and gestures remain visible and legible, landscape side navigation, notch/camera cutout, older and current WebView sizes, light and dark device settings, Emergency red toolbar, all tabs and overlay widths, rotation and no duplicate gaps. Android build/runtime verification remains required.
+
+#### C5.5 — Keyboard (implemented)
+- [x] Set Android adjustResize; built-in SystemBars already handles IME insets, so do not add a conflicting fullscreen keyboard workaround or separate keyboard plugin. Keep Ionic scroll assist and add Android-only focused-input visibility correction after focus/viewport resize settles. Scroll only the containing IonContent and only as needed, skipping hidden retained pages and removing listeners on teardown.
+- [x] Password fix plus C5.4–C5.5 batch: TypeScript, 492/492 automated tests (22 new), production demo build with synthetic public configuration, PWA verification and Android sync passed. Native Java/Gradle compilation, device insets and actual keyboard behavior remain unverified in the automation workspace.
+- [ ] Consolidated C7 acceptance: type in Register/Login/Reset, Settings display name/delete password, Add CR name/location/price, Rate and Report textareas; focused controls accessible, scroll while keyboard open, manual Back hides keyboard first, submit/cancel actions reachable, rotation while typing, no permanent gaps after keyboard closes, no unexpected horizontal overflow; browser/PWA regression.
+
+C5.6–C5.9 (persistent settings, network and native PWA behavior) are next; manual verification is deferred to consolidated acceptance as requested by the owner.
 
 ### C6. Branding
 - Reuse the approved B3 icon artwork; platform-specific files are still required.

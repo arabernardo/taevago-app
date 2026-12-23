@@ -1,3 +1,5 @@
+import { meetsPasswordRequirements, PASSWORD_REQUIREMENTS } from './passwordPolicy'
+
 export type RegistrationFields = {
   displayName: string
   email: string
@@ -12,7 +14,7 @@ export function validateRegistration(fields: RegistrationFields): RegistrationEr
   const name = fields.displayName.trim()
   if (!name || Array.from(name).length > 80) errors.displayName = 'Enter a display name of 1–80 characters.'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())) errors.email = 'Enter a valid email address.'
-  if (Array.from(fields.password).length < 8 || !fields.password.trim()) errors.password = 'Use at least 8 characters, not only spaces.'
+  if (!meetsPasswordRequirements(fields.password)) errors.password = PASSWORD_REQUIREMENTS
   if (!fields.confirmation || fields.password !== fields.confirmation) errors.confirmation = 'Passwords must match.'
   if (!fields.acknowledged) errors.acknowledged = 'Please acknowledge the development preview notice.'
   return errors

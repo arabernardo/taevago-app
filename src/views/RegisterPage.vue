@@ -26,10 +26,11 @@
             <label for="password">Password</label>
             <div class="password-row">
               <input id="password" v-model="fields.password" :type="showPassword ? 'text' : 'password'"
-                autocomplete="new-password" required minlength="8" :aria-invalid="!!errors.password" aria-describedby="password-error" />
+                autocomplete="new-password" required minlength="8" :aria-invalid="!!errors.password" aria-describedby="password-requirements password-error" />
               <button type="button" :aria-pressed="showPassword" aria-controls="password" @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
             </div>
-            <p id="password-error" class="error">{{ errors.password }}</p>
+            <p id="password-requirements" class="password-requirements">{{ PASSWORD_REQUIREMENTS }}</p>
+            <p id="password-error" class="error">{{ errors.password ? 'Password does not meet the requirements.' : '' }}</p>
             <label for="confirmation">Confirm password</label>
             <div class="password-row">
               <input id="confirmation" v-model="fields.confirmation" :type="showConfirmation ? 'text' : 'password'"
@@ -62,6 +63,7 @@ import { RouterLink } from 'vue-router'
 import { useNetwork } from '@/composables/useNetwork'
 import GoogleSignIn from '@/components/GoogleSignIn.vue'
 import { useAuthStore } from '@/stores/auth'
+import { PASSWORD_REQUIREMENTS } from '@/config/passwordPolicy'
 import { validateRegistration, type RegistrationFields, type RegistrationErrors } from '@/config/registration'
 
 const auth = useAuthStore()
@@ -144,6 +146,7 @@ button { font: inherit; font-weight: 700; min-height: 48px; padding: 10px 14px; 
 .primary { width: 100%; background: #087c6d; color: white; margin-top: 16px; }
 button:disabled { opacity: .65; }
 :focus-visible { outline: 3px solid #172b2b; outline-offset: 2px; }
+.password-requirements { margin: 6px 0; color: #475569; font-size: .85rem; line-height: 1.45; }
 .error { color: #a52127; font-size: .85rem; margin: 4px 0 0; }
 .error:empty { display: none; }
 [aria-invalid=true] { border-color: #a52127; }

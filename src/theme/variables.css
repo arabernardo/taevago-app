@@ -21,3 +21,34 @@
 .section-title { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ion-color-medium); margin: 18px 16px 6px; }
 .empty-state { text-align: center; padding: 40px 24px; color: var(--ion-color-medium); }
 .empty-state .big { font-size: 3rem; display: block; margin-bottom: 8px; }
+
+/* Android SystemBars injects the remaining insets after native padding, so old
+   WebViews report zero here. New WebViews expose the actual safe area. Keep
+   all pages and Ionic overlays inside it, once, including landscape cutouts. */
+html.native-android {
+  color-scheme: light;
+  background: var(--ion-background-color);
+  --taevago-inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --taevago-inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --taevago-inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --taevago-inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --ion-safe-area-top: 0px;
+  --ion-safe-area-right: 0px;
+  --ion-safe-area-bottom: 0px;
+  --ion-safe-area-left: 0px;
+}
+
+html.native-android body { background: var(--ion-background-color); }
+
+html.native-android ion-app {
+  position: absolute;
+  inset: var(--taevago-inset-top) var(--taevago-inset-right)
+    var(--taevago-inset-bottom) var(--taevago-inset-left);
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  /* Fixed overlays must be bounded by this safe-area rectangle too. */
+  contain: layout paint;
+}
+
+html.native-android ion-content::part(scroll) { scroll-padding-block: 12px; }

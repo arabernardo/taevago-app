@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './supabase'
+import { meetsPasswordRequirements, PASSWORD_REQUIREMENTS } from '@/config/passwordPolicy'
 import { resolveSupabaseConfig } from '@/config/supabaseConfig'
 import type { AuthListener, RegistrationInput, RegistrationResult } from '@/types/auth'
 
@@ -31,6 +32,7 @@ export const authService = {
     return data.session
   },
   async register(input: RegistrationInput): Promise<RegistrationResult> {
+    if (!meetsPasswordRequirements(input.password)) throw new Error(PASSWORD_REQUIREMENTS)
     const displayName = input.displayName.trim()
     if (!displayName || Array.from(displayName).length > 80) throw new Error('Invalid display name')
     const { data, error } = await getSupabaseClient().auth.signUp({
@@ -75,6 +77,7 @@ export const authService = {
     if (error) throw error
   },
   async updatePassword(password: string) {
+    if (!meetsPasswordRequirements(password)) throw new Error(PASSWORD_REQUIREMENTS)
     const { error } = await getSupabaseClient().auth.updateUser({ password })
     if (error) throw error
   },

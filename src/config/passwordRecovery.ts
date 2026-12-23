@@ -1,5 +1,7 @@
+import { meetsPasswordRequirements, PASSWORD_REQUIREMENTS } from './passwordPolicy'
+
 export function validateNewPassword(password: string, confirmation: string): string {
-  if (Array.from(password).length < 8 || !password.trim()) return 'Use at least 8 characters, not only spaces.'
+  if (!meetsPasswordRequirements(password)) return PASSWORD_REQUIREMENTS
   if (password !== confirmation) return 'Passwords must match.'
   return ''
 }

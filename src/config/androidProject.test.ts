@@ -45,6 +45,21 @@ describe('Generated Android project', () => {
     expect(read('android/app/src/main/java/ph/taevago/app/MainActivity.java')).toContain('extends BridgeActivity')
   })
 
+  it('uses Capacitor 8 system bars, native resize and the safe light canvas', () => {
+    expect(config.plugins?.SystemBars).toEqual({
+      insetsHandling: 'css', initialViewportFitValueHint: 'cover', style: 'LIGHT', hidden: false,
+    })
+    expect(manifest).toContain('android:windowSoftInputMode="adjustResize"')
+    const activity = read('android/app/src/main/java/ph/taevago/app/MainActivity.java')
+    expect(activity).toContain('WindowCompat.enableEdgeToEdge(getWindow())')
+    expect(activity).toContain('setAppearanceLightStatusBars(true)')
+    expect(activity).toContain('setAppearanceLightNavigationBars(true)')
+    expect(appGradle).toContain('androidx.core:core:$androidxCoreVersion')
+    expect(read('android/app/src/main/res/values/styles.xml')).toContain('Theme.AppCompat.Light.NoActionBar')
+    expect(read('src/theme/variables.css')).toContain('html.native-android ion-app')
+    expect(read('src/main.ts')).toContain("classList.toggle('native-android'")
+  })
+
   it('keeps native sources tracked and generated web assets, local SDK paths and signing files ignored', () => {
     expect(read('.gitignore').split(/\r?\n/)).not.toContain('android')
     const ignored = read('android/.gitignore')

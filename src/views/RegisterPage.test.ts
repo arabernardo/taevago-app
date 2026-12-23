@@ -29,20 +29,35 @@ function fill(id: string, value: string) {
 async function valid() {
   fill('display-name', ' Alice ')
   fill('email', 'alice@example.com')
-  fill('password', 'password123')
-  fill('confirmation', 'password123')
+  fill('password', 'Taevago1!')
+  fill('confirmation', 'Taevago1!')
   root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click()
   await nextTick()
 }
 function submit() { root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) }
 describe('registration screen', () => {
+  it('shows password rules before submission and associates them with the input', () => {
+    const hint = root.querySelector('#password-requirements')!
+    expect(hint.textContent).toContain('at least 8 characters')
+    for (const rule of ['uppercase', 'lowercase', 'number', 'symbol']) expect(hint.textContent).toContain(rule)
+    expect(root.querySelector('#password')?.getAttribute('aria-describedby')).toContain('password-requirements')
+  })
+  it('blocks a matching but weak password before reaching auth', async () => {
+    await valid()
+    fill('password', 'password123')
+    fill('confirmation', 'password123')
+    submit()
+    await nextTick()
+    expect(auth.register).not.toHaveBeenCalled()
+    expect(root.textContent).toContain('Password does not meet the requirements.')
+  })
   it('blocks invalid submission', async () => { submit(); await nextTick(); expect(auth.register).not.toHaveBeenCalled(); expect(root.textContent).toContain('Passwords must match') })
   it('submits once and shows neutral email instructions', async () => {
     auth.register.mockResolvedValue({ needsEmailVerification: true })
     await valid(); submit(); submit()
     await vi.waitFor(() => expect(root.textContent).toContain('Check your email'))
     expect(auth.register).toHaveBeenCalledOnce()
-    expect(auth.register).toHaveBeenCalledWith({ displayName: 'Alice', email: 'alice@example.com', password: 'password123' })
+    expect(auth.register).toHaveBeenCalledWith({ displayName: 'Alice', email: 'alice@example.com', password: 'Taevago1!' })
     expect(root.querySelector('#password')).toBeNull()
   })
   it('shows a safe failure and clears passwords', async () => {

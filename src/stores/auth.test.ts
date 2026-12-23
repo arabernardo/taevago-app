@@ -175,7 +175,7 @@ describe('password recovery', () => {
   it('rejects password update without a recovery exchange', async () => {
     service.restoreSession.mockResolvedValue(verified)
     const store = useAuthStore()
-    await expect(store.finishPasswordRecovery('password123', 'password123')).rejects.toThrow()
+    await expect(store.finishPasswordRecovery('Taevago1!', 'Taevago1!')).rejects.toThrow()
     expect(service.updatePassword).not.toHaveBeenCalled()
   })
   it('locks recovery then updates and signs out', async () => {
@@ -186,8 +186,8 @@ describe('password recovery', () => {
     await store.beginPasswordRecovery('code')
     expect(store.recoveryPending).toBe(true)
     expect(store.recoveryReady).toBe(true)
-    await store.finishPasswordRecovery('password123', 'password123')
-    expect(service.updatePassword).toHaveBeenCalledWith('password123')
+    await store.finishPasswordRecovery('Taevago1!', 'Taevago1!')
+    expect(service.updatePassword).toHaveBeenCalledWith('Taevago1!')
     expect(store.hasSession).toBe(false)
     expect(store.recoveryReady).toBe(false)
     expect(localStorage.getItem('taevago.recovery.pending')).toBeNull()
@@ -199,7 +199,7 @@ describe('password recovery', () => {
     })
     const store = useAuthStore()
     await store.beginPasswordRecovery('code')
-    await expect(store.finishPasswordRecovery('password123', 'password123')).rejects.toThrow('Could not finish password reset')
+    await expect(store.finishPasswordRecovery('Taevago1!', 'Taevago1!')).rejects.toThrow('Could not finish password reset')
     expect(service.logout).not.toHaveBeenCalled()
     expect(store.user?.id).toBe('b')
     expect(store.recoveryReady).toBe(false)
@@ -213,7 +213,7 @@ describe('password recovery', () => {
     })
     const store = useAuthStore()
     await store.beginPasswordRecovery('code')
-    await expect(store.finishPasswordRecovery('password123', 'password123')).rejects.toThrow('Could not finish password reset')
+    await expect(store.finishPasswordRecovery('Taevago1!', 'Taevago1!')).rejects.toThrow('Could not finish password reset')
     expect(store.user?.id).toBe('b')
     expect(localStorage.getItem('taevago.recovery.pending')).toBe('1')
   })
@@ -451,7 +451,7 @@ describe('offline account policy', () => {
         () => store.resendConfirmation('a@example.com'),
         () => store.requestPasswordReset('a@example.com'),
         () => store.beginPasswordRecovery('code'),
-        () => store.finishPasswordRecovery('password123', 'password123'),
+        () => store.finishPasswordRecovery('Taevago1!', 'Taevago1!'),
         () => store.deleteAccount('password', 'DELETE'),
       ]
       for (const action of operations) await expect(action()).rejects.toThrow()

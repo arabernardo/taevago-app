@@ -7,7 +7,8 @@
     </section>
     <form v-else-if="state === 'ready' && auth.recoveryReady" novalidate @submit.prevent="submit">
       <label for="new-password">New password</label>
-      <input id="new-password" v-model="password" :type="show ? 'text' : 'password'" autocomplete="new-password" :disabled="pending" />
+      <input id="new-password" v-model="password" :type="show ? 'text' : 'password'" autocomplete="new-password" :disabled="pending" aria-describedby="new-password-requirements" required minlength="8" />
+      <p id="new-password-requirements" class="password-requirements">{{ PASSWORD_REQUIREMENTS }}</p>
       <label for="confirm-new-password">Confirm password</label>
       <input id="confirm-new-password" v-model="confirmation" :type="show ? 'text' : 'password'" autocomplete="new-password" :disabled="pending" />
       <button type="button" :aria-pressed="show" @click="show = !show">{{ show ? 'Hide passwords' : 'Show passwords' }}</button>
@@ -28,6 +29,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { readConfirmationCode } from '@/config/verification'
+import { PASSWORD_REQUIREMENTS } from '@/config/passwordPolicy'
 import { validateNewPassword } from '@/config/passwordRecovery'
 const auth = useAuthStore()
 const router = useRouter()
@@ -83,6 +85,7 @@ input { background: white; color: #172b2b; }
 button { margin-top: 12px; color: white; background: #087c6d; font-weight: 700; }
 button:disabled { opacity: .65; }
 a { display: inline-flex; align-items: center; min-height: 44px; color: #087c6d; font-weight: 700; }
+.password-requirements { margin: 6px 0; color: #475569; font-size: .85rem; line-height: 1.45; }
 .error { color: #a52127; }
 :focus-visible { outline: 3px solid #172b2b; outline-offset: 2px; }
 </style>

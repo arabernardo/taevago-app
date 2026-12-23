@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const auth = vi.hoisted(() => ({
   getSession: vi.fn(), refreshSession: vi.fn(), onAuthStateChange: vi.fn(), signInWithPassword: vi.fn(),
-  signUp: vi.fn(), signOut: vi.fn(), signInWithOAuth: vi.fn(),
+  signUp: vi.fn(), updateUser: vi.fn(), signOut: vi.fn(), signInWithOAuth: vi.fn(),
 }))
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('./supabase', () => ({ getSupabaseClient: () => ({ auth, functions: { invoke } }) }))
@@ -34,15 +34,21 @@ describe('auth service', () => {
   })
   it('sends profile metadata and fixed callback; reports verification needed', async () => {
     auth.signUp.mockResolvedValue({ data: { session: null }, error: null })
-    expect(await authService.register({ email: ' a@example.com ', password: 'password', displayName: ' Alice ' }))
+    expect(await authService.register({ email: ' a@example.com ', password: 'Taevago1!', displayName: ' Alice ' }))
       .toEqual({ needsEmailVerification: true })
     expect(auth.signUp).toHaveBeenCalledWith({
-      email: 'a@example.com', password: 'password',
+      email: 'a@example.com', password: 'Taevago1!',
       options: { data: { display_name: 'Alice' }, emailRedirectTo: new URL('/auth/callback', window.location.origin).href },
     })
   })
+  it('blocks weak new passwords before calling the provider', async () => {
+    await expect(authService.register({ email: 'a@example.com', password: 'password123', displayName: 'Alice' })).rejects.toThrow('at least 8')
+    await expect(authService.updatePassword('password123')).rejects.toThrow('at least 8')
+    expect(auth.signUp).not.toHaveBeenCalled()
+    expect(auth.updateUser).not.toHaveBeenCalled()
+  })
   it('rejects blank names before calling SDK', async () => {
-    await expect(authService.register({ email: 'a@example.com', password: 'password', displayName: ' ' })).rejects.toThrow()
+    await expect(authService.register({ email: 'a@example.com', password: 'Taevago1!', displayName: ' ' })).rejects.toThrow()
     expect(auth.signUp).not.toHaveBeenCalled()
   })
   it('propagates provider failure and requests local signout', async () => {
