@@ -254,7 +254,9 @@ export const useAuthStore = defineStore('auth', () => {
       }
       // Require explicit email/password login after confirming in this staged flow.
       await authService.logout()
-      if (!disposed) { clearRecoveryMarker(); applySession(null) }
+      if (disposed || (readSession() && readSession()?.user.id !== current.user.id)) throw new Error('Account changed')
+      clearRecoveryMarker()
+      applySession(null)
     }, 'Could not complete email confirmation. Try logging in or request another email.')
   }
 
@@ -299,14 +301,15 @@ export const useAuthStore = defineStore('auth', () => {
           current.user.id !== recoveryUserId || Date.now() >= recoveryDeadline ||
           !current.expires_at || current.expires_at <= Date.now() / 1000 ||
           validateNewPassword(password, confirmation)) throw new Error('Invalid recovery')
+      const owner = current.user.id
       await authService.updatePassword(password)
       // Do not permit another password change after a successful update, even if logout fails.
       recoveryReady.value = false
+      if (disposed || readSession()?.user.id !== owner) throw new Error('Account changed')
       await authService.logout()
-      if (!disposed) {
-        clearRecoveryMarker()
-        applySession(null)
-      }
+      if (disposed || (readSession() && readSession()?.user.id !== owner)) throw new Error('Account changed')
+      clearRecoveryMarker()
+      applySession(null)
     }, 'Could not finish password reset. Try again or request a new link.')
   }
 

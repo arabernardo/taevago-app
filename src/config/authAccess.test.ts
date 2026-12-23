@@ -10,6 +10,10 @@ describe('mandatory authentication policy', () => {
     expect(eligibleSession(session, false, 200000)).toBe(false)
     expect(eligibleSession({ ...session, user: { ...session.user, email_confirmed_at: undefined } }, false, 100000)).toBe(false)
   })
+  it.each([{}, { user: null }, { user: { id: 3, email_confirmed_at: 'yes' }, expires_at: 200 }])(
+    'fails closed with malformed restored session (%j)', value =>
+      expect(eligibleSession(value as unknown as Session, false, 100000)).toBe(false),
+  )
   it.each(['/emergency','/place/p1','/tabs/profile','/tabs/add'])('allows known return %s', path => expect(safeReturnPath(path)).toBe(path))
   it.each(['https://evil.test','//evil.test','/place/%2F','/login','/tabs/unknown', ['/emergency'], null])('rejects unsafe return %s', path => expect(safeReturnPath(path)).toBe('/tabs/explore'))
 })

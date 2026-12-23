@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 
 export function eligibleSession(session: Session | null, recovery: boolean, now = Date.now()): boolean {
-  return !!session?.user.id && !!session.user.email_confirmed_at && !recovery &&
+  return typeof session?.user?.id === 'string' && !!session.user.id && !!session.user.email_confirmed_at && !recovery &&
     typeof session.expires_at === 'number' && Number.isFinite(session.expires_at) &&
     session.expires_at > now / 1000
 }

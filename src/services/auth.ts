@@ -52,7 +52,7 @@ export const authService = {
     if (error || !data.url) throw new Error('Google sign-in unavailable')
     const url = new URL(data.url)
     const config = resolveSupabaseConfig(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
-    if (url.protocol !== 'https:' || url.origin !== config.url ||
+    if (url.protocol !== 'https:' || url.origin !== config.url || url.username || url.password || url.hash ||
         url.pathname !== '/auth/v1/authorize') throw new Error('Invalid authorization destination')
     return url.href
   },

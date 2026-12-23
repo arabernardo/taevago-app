@@ -18,6 +18,7 @@ import { usePWA } from '@/composables/usePWA'
 import { hasUpdateBlockers } from '@/composables/useUpdateGuard'
 import { isAuthPreviewRoute } from '@/config/authRoutes'
 import { useAuthStore } from '@/stores/auth'
+import { canOfferAppUpdate } from '@/config/updatePolicy'
 import { safeReturnPath } from '@/config/authAccess'
 import { useLocationStore } from '@/stores/location'
 import { clearMockMemory } from '@/repositories/mock/db'
@@ -38,11 +39,11 @@ const queryClient = useQueryClient()
 const pendingMutations = useIsMutating()
 // Do not interrupt emergency use, the Add CR screen, cached unsaved drafts,
 // open contribution dialogs, or any local/server mutation.
-const { showPrompt, applying, reloadRequired, error: updateError, later, updateNow } = usePWA(() =>
-  !/^\/(?:emergency|tabs\/add)\/?$/.test(route.path) &&
-  auth.coreAllowed && !auth.busy && !isAuthPreviewRoute(route.path) &&
-  !hasUpdateBlockers.value && pendingMutations.value === 0 && queryClient.isMutating() === 0,
-)
+const { showPrompt, applying, reloadRequired, error: updateError, later, updateNow } = usePWA(() => canOfferAppUpdate({
+  path: route.path, coreAllowed: auth.coreAllowed, authBusy: auth.busy,
+  sessionChecking: auth.sessionChecking, hasBlockers: hasUpdateBlockers.value,
+  pendingMutations: Math.max(pendingMutations.value, queryClient.isMutating()),
+}))
 async function resume() {
   await auth.reconcileSession()
   if (canUseLocation()) void location.refresh()

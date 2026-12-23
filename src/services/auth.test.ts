@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const auth = vi.hoisted(() => ({
   getSession: vi.fn(), refreshSession: vi.fn(), onAuthStateChange: vi.fn(), signInWithPassword: vi.fn(),
-  signUp: vi.fn(), signOut: vi.fn(),
+  signUp: vi.fn(), signOut: vi.fn(), signInWithOAuth: vi.fn(),
 }))
-vi.mock('./supabase', () => ({ getSupabaseClient: () => ({ auth }) }))
+const invoke = vi.hoisted(() => vi.fn())
+vi.mock('./supabase', () => ({ getSupabaseClient: () => ({ auth, functions: { invoke } }) }))
 import { authService } from './auth'
 
 beforeEach(() => vi.resetAllMocks())
+afterEach(() => vi.unstubAllEnvs())
 describe('auth service', () => {
   it('restores the SDK session', async () => {
     const session = { user: { id: 'a' } }
@@ -47,5 +49,46 @@ describe('auth service', () => {
     auth.signOut.mockResolvedValue({ error: new Error('failed') })
     await expect(authService.logout()).rejects.toThrow('failed')
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+})
+
+describe('Google OAuth authorization destination', () => {
+  const origin = 'https://example.supabase.co'
+  beforeEach(() => {
+    vi.stubEnv('VITE_SUPABASE_URL', origin)
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test')
+  })
+  it('only opens the configured HTTPS authorization endpoint', async () => {
+    auth.signInWithOAuth.mockResolvedValue({ data: { url: origin + '/auth/v1/authorize?provider=google' }, error: null })
+    expect(await authService.googleSignIn()).toBe(origin + '/auth/v1/authorize?provider=google')
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google', options: {
+        redirectTo: new URL('/auth/google-callback', window.location.origin).href,
+        skipBrowserRedirect: true, queryParams: { prompt: 'select_account' },
+      },
+    })
+  })
+  it.each(['https://elsewhere.test/auth/v1/authorize', 'http://example.supabase.co/auth/v1/authorize',
+    origin + '/auth/v1/token', 'https://user:password@example.supabase.co/auth/v1/authorize',
+    origin + '/auth/v1/authorize#fragment'])('rejects unsafe OAuth URL %s', async url => {
+    auth.signInWithOAuth.mockResolvedValue({ data: { url }, error: null })
+    await expect(authService.googleSignIn()).rejects.toThrow('Invalid authorization destination')
+  })
+})
+
+describe('account deletion API contract', () => {
+  it('sends only the bearer session, password and explicit confirmation, never a target user ID', async () => {
+    invoke.mockResolvedValue({ data: { deleted: true }, error: null })
+    await authService.deleteAccount('fixture-access-token', 'fixture-password')
+    expect(invoke).toHaveBeenCalledWith('delete-account', {
+      headers: { Authorization: 'Bearer fixture-access-token' },
+      body: { password: 'fixture-password', confirmation: 'DELETE' },
+    })
+  })
+  it('does not report deletion success on a provider failure or ambiguous reply', async () => {
+    invoke.mockResolvedValueOnce({ data: { deleted: true }, error: new Error('private detail') })
+    await expect(authService.deleteAccount('fixture', 'fixture')).rejects.toThrow('Account deletion failed')
+    invoke.mockResolvedValueOnce({ data: { deleted: false }, error: null })
+    await expect(authService.deleteAccount('fixture', 'fixture')).rejects.toThrow('Account deletion failed')
   })
 })

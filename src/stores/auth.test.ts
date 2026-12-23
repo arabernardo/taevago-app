@@ -142,6 +142,15 @@ describe('email confirmation session snapshot', () => {
     expect(service.logout).not.toHaveBeenCalled()
     expect(store.user?.id).toBe('b')
   })
+  it('does not overwrite a different account that arrives during confirmation logout', async () => {
+    service.exchangeConfirmationCode.mockResolvedValue(verified)
+    service.logout.mockImplementation(async () => {
+      listener('SIGNED_IN', { ...verified, user: { ...verified.user, id: 'b' } })
+    })
+    const store = useAuthStore()
+    await expect(store.exchangeConfirmationCode('example-code')).rejects.toThrow('Could not complete email confirmation')
+    expect(store.user?.id).toBe('b')
+  })
   it('rejects a recovery session even if the email is confirmed', async () => {
     service.exchangeConfirmationCode.mockImplementation(async () => {
       listener('PASSWORD_RECOVERY', verified)
@@ -182,6 +191,31 @@ describe('password recovery', () => {
     expect(store.hasSession).toBe(false)
     expect(store.recoveryReady).toBe(false)
     expect(localStorage.getItem('taevago.recovery.pending')).toBeNull()
+  })
+  it('does not sign out a different account that arrives during password update', async () => {
+    service.exchangeConfirmationCode.mockResolvedValue(verified)
+    service.updatePassword.mockImplementation(async () => {
+      listener('SIGNED_IN', { ...verified, user: { ...verified.user, id: 'b' } })
+    })
+    const store = useAuthStore()
+    await store.beginPasswordRecovery('code')
+    await expect(store.finishPasswordRecovery('password123', 'password123')).rejects.toThrow('Could not finish password reset')
+    expect(service.logout).not.toHaveBeenCalled()
+    expect(store.user?.id).toBe('b')
+    expect(store.recoveryReady).toBe(false)
+    expect(localStorage.getItem('taevago.recovery.pending')).toBe('1')
+  })
+  it('does not erase a different account that arrives during recovery logout', async () => {
+    service.exchangeConfirmationCode.mockResolvedValue(verified)
+    service.updatePassword.mockResolvedValue(undefined)
+    service.logout.mockImplementation(async () => {
+      listener('SIGNED_IN', { ...verified, user: { ...verified.user, id: 'b' } })
+    })
+    const store = useAuthStore()
+    await store.beginPasswordRecovery('code')
+    await expect(store.finishPasswordRecovery('password123', 'password123')).rejects.toThrow('Could not finish password reset')
+    expect(store.user?.id).toBe('b')
+    expect(localStorage.getItem('taevago.recovery.pending')).toBe('1')
   })
   it('rejects expired recovery link', async () => {
     service.exchangeConfirmationCode.mockRejectedValue(new Error('expired'))
@@ -358,6 +392,16 @@ describe('Google OAuth', () => {
     const store = useAuthStore()
     await expect(store.completeGoogleSignIn('code')).rejects.toThrow()
     expect(service.exchangeConfirmationCode).not.toHaveBeenCalled()
+  })
+  it('consumes the attempt and does not expose provider errors after exchange rejection', async () => {
+    rememberGoogleAttempt('/tabs/explore')
+    service.exchangeConfirmationCode.mockRejectedValue(new Error('sensitive provider detail'))
+    const store = useAuthStore()
+    await expect(store.completeGoogleSignIn('code')).rejects.toThrow('Could not complete Google sign-in')
+    expect(store.error).not.toContain('sensitive provider detail')
+    expect(store.canAccessCore()).toBe(false)
+    await expect(store.completeGoogleSignIn('code')).rejects.toThrow()
+    expect(service.exchangeConfirmationCode).toHaveBeenCalledOnce()
   })
   it('rejects cancellation without exchanging code', async () => {
     rememberGoogleAttempt('/tabs/explore')

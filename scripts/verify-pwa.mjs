@@ -41,6 +41,8 @@ try {
   assert.equal(doc.querySelectorAll('link[rel="manifest"]').length, 1)
   assert.equal(doc.querySelector('link[rel="manifest"]').getAttribute('href'), '/manifest.webmanifest')
   assert.equal(doc.querySelector('meta[name="theme-color"]').getAttribute('content'), metadata.theme_color)
+  assert.equal(doc.querySelector('meta[name="referrer"]')?.getAttribute('content'), 'no-referrer',
+    'Callback URLs must not be sent as referrers')
   assert.equal(doc.querySelector('meta[name="description"]').getAttribute('content'), metadata.description)
   assert.equal(doc.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), '/icons/icon-192.png')
   assert.equal(doc.querySelector('link[rel="icon"]').getAttribute('href'), '/favicon.ico')
@@ -96,7 +98,7 @@ assert.ok(Array.isArray(precache))
 const cached = new Set(precache.map(entry => entry.url))
 assert.equal(cached.size, precache.length, 'Duplicate precache URLs')
 for (const path of cached) {
-  assert.ok(!path.startsWith('/') && !path.includes(':') && !path.includes('..'), `Non-local cache entry: ${path}`)
+  assert.ok(!path.startsWith('/') && !path.includes(':') && !path.includes('..') && !/[?#]/.test(path), `Non-local cache entry: ${path}`)
   assert.ok(existsSync(new URL(path, dist)), `Missing cache entry: ${path}`)
 }
 for (const path of ['index.html', 'manifest.webmanifest', 'favicon.ico', ...expectedIcons.map(icon => icon[0])]) {
@@ -117,7 +119,7 @@ const matches = path => routes[0].options.allowlist.some(pattern => pattern.test
 for (const path of ['/', '/?source=app', '/tabs/explore', '/tabs/add', '/tabs/profile', '/settings', '/emergency', '/place/p1?source=explore', '/welcome', '/login', '/register?source=welcome', '/verify-email', '/auth/callback?code=example', '/auth/google-callback?code=example', '/forgot-password', '/reset-password?code=example']) {
   assert.ok(matches(path), `Missing offline navigation: ${path}`)
 }
-for (const path of ['/api/places', '/assets/missing.js', '/anything-else', '/tabs/unknown', '/auth/unknown', '/register/unknown']) {
+for (const path of ['/api/places', '/assets/missing.js', '/anything-else', '/tabs/unknown', '/auth/unknown', '/register/unknown', '/auth/v1/token?grant_type=pkce', '/auth/v1/user', '/rest/v1/profiles', '/functions/v1/delete-account']) {
   assert.ok(!matches(path), `Unexpected offline navigation: ${path}`)
 }
 assert.equal(skipCount, 0, 'Worker must wait on updates')
@@ -126,4 +128,28 @@ assert.equal(skipCount, 0)
 messageHandler({ data: { type: 'SKIP_WAITING' } })
 assert.equal(skipCount, 1, 'Explicit activation message is required by B5')
 
+// A bounded literal-pattern scan of shipped text files. Do not log the match.
+// This is not a general secret scanner or a substitute for provider-side RLS.
+function checkPublicText(text, path) {
+  assert.ok(!/sb_secret_[A-Za-z0-9_-]{16,}/.test(text), `Possible private Supabase key in ${path}`)
+  assert.ok(!/GOCSPX-[A-Za-z0-9_-]{12,}/.test(text), `Possible Google client secret in ${path}`)
+  for (const match of text.matchAll(/eyJ[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+/g)) {
+    let payload
+    try { payload = JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8')) } catch { continue }
+    assert.ok(!['service_role', 'authenticated'].includes(payload?.role),
+      `Possible embedded privileged or user JWT in ${path}`)
+  }
+}
+// Regression fixtures are synthetic and never included in dist.
+assert.throws(() => checkPublicText('sb_secret_' + 'a'.repeat(20), 'fixture'), /Possible private/)
+assert.throws(() => checkPublicText('GOCSPX-' + 'b'.repeat(20), 'fixture'), /Possible Google/)
+const fakePayload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url')
+assert.throws(() => checkPublicText('eyJhbGciOiJIUzI1NiJ9.' + fakePayload + '.fixture', 'fixture'), /Possible embedded/)
+checkPublicText('sb_publishable_example', 'fixture')
+for (const file of readdirSync(dist, { recursive: true })) {
+  if (/\.(?:js|mjs|css|html|json|map|webmanifest|svg|txt)$/i.test(file)) {
+    checkPublicText(read(file).toString('utf8'), file)
+  }
+}
+console.log('Authentication artifact checks passed: referrer policy, static-only precache, no recognized embedded private credentials.')
 console.log(`PWA build verified: metadata, approved icons, HTML links, ${cached.size} local precache entries, app-route fallback, no runtime data caching or automatic registration/update activation.`)
