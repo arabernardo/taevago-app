@@ -85,7 +85,14 @@ export default defineConfig(({ command, mode }) => {
       },
       target: 'es2021',
     },
-    test: { environment: 'jsdom', include: ['src/**/*.test.ts'] },
+    test: {
+      environment: 'jsdom',
+      include: ['src/**/*.test.ts'],
+      // Unit tests always run against local mock data, whatever a developer's
+      // git-ignored .env / .env.local selects (e.g. VITE_DATA_SOURCE=supabase).
+      // Tests that need another mode override it with vi.stubEnv.
+      env: { VITE_APP_MODE: 'development', VITE_DATA_SOURCE: 'mock' },
+    },
     worker: {
       format: 'es'
     }
