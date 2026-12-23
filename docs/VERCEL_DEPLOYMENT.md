@@ -61,7 +61,7 @@ Under Environment Variables add these values to **Production and Preview**:
 | Name | Value |
 |---|---|
 | VITE_APP_MODE | demo |
-| VITE_DATA_SOURCE | mock |
+| VITE_DATA_SOURCE | `supabase` for the shared test release (CRs saved in the database; only accounts on `taevago_private.contribution_testers` can add/rate/confirm), or `mock` for the sample-data demo |
 | VITE_SUPABASE_URL | Actual URL from dedicated Taevago development project |
 | VITE_SUPABASE_PUBLISHABLE_KEY | Matching public sb_publishable_ key |
 

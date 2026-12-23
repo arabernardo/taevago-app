@@ -29,8 +29,11 @@ describe('environment policy', () => {
     expect(resolveEnvironment(true, 'development', 'supabase')).toEqual({
       mode: 'development', dataSource: 'supabase', allowDevTools: false,
     })
-    expect(() => resolveEnvironment(false, 'demo', 'supabase')).toThrow(/not enabled/)
-    expect(() => resolveEnvironment(false, 'production', 'supabase')).toThrow(/not enabled/)
+    // Hosted shared-data test release: no developer tools, mock GPS or bypass.
+    expect(resolveEnvironment(false, 'demo', 'supabase')).toEqual({
+      mode: 'demo', dataSource: 'supabase', allowDevTools: false,
+    })
+    expect(() => resolveEnvironment(false, 'production', 'supabase')).toThrow(/real backend/)
     expect(() => resolveEnvironment(true, 'demo', 'supabase')).toThrow(/not enabled/)
     expect(() => resolveEnvironment(false, 'demo', 'invalid')).toThrow(/not implemented/)
     expect(() => resolveEnvironment(true, 'typo', 'mock')).toThrow(/Invalid VITE_APP_MODE/)

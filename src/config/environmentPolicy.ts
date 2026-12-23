@@ -22,8 +22,13 @@ export function resolveEnvironment(
   if (source !== 'mock' && source !== 'supabase') {
     throw new Error(`Data source "${source}" is not implemented yet. Use VITE_DATA_SOURCE=mock in development or demo.`)
   }
-  if (source === 'supabase' && (!dev || mode !== 'development')) {
-    throw new Error('Shared data is not enabled for release builds yet; D4–D5 and database acceptance must be completed.')
+  // Shared data: local development, or a hosted test release labelled demo.
+  // The database still limits writes to verified accounts on the tester list.
+  if (source === 'supabase' && mode === 'development' && !dev) {
+    throw new Error('Development mode is not allowed in a release build. Set VITE_APP_MODE=demo.')
+  }
+  if (source === 'supabase' && mode === 'demo' && dev) {
+    throw new Error('Shared data is not enabled for the local demo. Use VITE_APP_MODE=development locally.')
   }
   if (mode === 'production') {
     throw new Error('Production requires the real backend (planned in Phase D). Use VITE_APP_MODE=demo for a sample-data release.')

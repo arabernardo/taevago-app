@@ -19,7 +19,6 @@
           <p v-if="offline" role="status">Account details may be out of date until you reconnect.</p>
           <p v-else-if="accountError" role="status">Account name unavailable. <button type="button" @click="reloadAccount()">Retry</button></p>
           <p v-if="isMock" class="muted">Local demo contributions only — not shared or synced.</p>
-          <p v-else class="muted">Shared database test — points are calculated from accepted contributions.</p>
           <ion-badge color="primary">{{ TRUST_LABEL[me.trustLevel] }}</ion-badge>
           <p class="points">{{ me.points }} <small>{{ isMock ? 'demo points' : 'points' }}</small></p>
         </div>
