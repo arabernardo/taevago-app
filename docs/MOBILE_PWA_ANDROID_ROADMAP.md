@@ -485,15 +485,22 @@ A major version is the first number of a version and often indicates compatibili
 Pull the current feature branch and run npm ci before C3. Use npm run preview for local-only preview; go:preview also deploys to Vercel. Native OAuth, confirmation/recovery redirects and secure session storage remain C5 tasks; do not assume existing web OAuth works inside the Android WebView or publish a native build yet.
 
 ### C3. Generate Android
+- [x] Generated the Capacitor 8 Android project with npx cap add android and synced the production demo bundle. The branch now tracks native Java/Gradle/resource files including the executable Gradle wrapper and its JAR. No need to repeat cap add android on a fresh checkout.
+- [x] Verify app ID/namespace ph.taevago.app, name Taevago, versionName 0.0.1 (matches package.json), versionCode 1, Android min SDK 24 / compile and target SDK 36, AGP 8.13.0, Gradle 8.14.3 and Java 21; retain the native plugins for App Launcher and Geolocation. Correct the generated Android instrumented test's package assertion to ph.taevago.app.
+- [x] Remove blanket android ignore from root .gitignore; use native ignore rules for generated web assets and plugin copies, local SDK/IDE files, Gradle outputs, signing keys/properties and APK/AAB files. Disable conventional Android app backup in the manifest as an initial account-data precaution; secure native session storage and backup/transfer behavior still require C5 review.
+- [x] Add local-only npm scripts android:sync (build, verify PWA, sync) and android:open (open Android Studio). Generated native dependency paths are project-relative, not tied to the development workspace.
+- [x] Automated source checks, TypeScript, 410 tests (4 new Android project checks), production demo build using synthetic public configuration, PWA artifact verification, and native sync completed; 66 copied web files matched the production build byte-for-byte. No generated web bundle, environment, SDK paths or credentials committed; no Vercel deployment.
+- [ ] Android Studio opening, SDK/Gradle compilation, APK and emulator/device launch remain unverified (Android SDK not installed in the automation workspace). Perform during the consolidated native acceptance. C4 foreground location permissions, C5 native auth/lifecycle, and C6 custom native icons/splash remain pending. The generated native artwork is placeholder-only.
+
+After pulling the branch, install its pinned dependencies, ensure existing local demo Supabase public configuration is set, and use:
+
 ```bash
-npm run build
-npx cap add android
-npx cap sync android
-npx cap open android
+npm ci
+npm run android:sync
+npm run android:open
 ```
 
-- [ ] Generate and open Android project.
-- Generated files: android/, android/app/build.gradle, android/variables.gradle, android/app/src/main/AndroidManifest.xml, android/app/src/main/assets/public/.
+Android Studio should use its JDK 21 and have SDK Platform 36 installed. For each frontend change, rerun android:sync before testing the native app; it does not deploy to Vercel. Do not use go:preview as a local-only command because the owner added a Vercel deployment there. Do not run cap add android again or commit generated dist/web assets. For local Gradle smoke builds later, from android/ run ./gradlew assembleDebug on macOS/Linux or .\gradlew.bat assembleDebug in Windows PowerShell.
 
 Sync copies built web files and updates native dependencies. Android Studio builds and tests Android apps. Gradle compiles and packages Android projects.
 

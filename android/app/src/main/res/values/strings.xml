@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Taevago</string>
+    <string name="title_activity_main">Taevago</string>
+    <string name="package_name">ph.taevago.app</string>
+    <string name="custom_url_scheme">ph.taevago.app</string>
+</resources>
