@@ -5,7 +5,7 @@
         <ion-buttons slot="start"><ion-button @click="emit('close')">Cancel</ion-button></ion-buttons>
         <ion-title>Rate this CR</ion-title>
         <ion-buttons slot="end">
-          <ion-button strong :disabled="stars === 0 || !!loc.contributionIssue || mutation.isPending.value" @click="mutation.mutate()">Submit</ion-button>
+          <ion-button strong :disabled="stars === 0 || !!loc.contributionIssue || mutation.isPending.value" @click="mutation.mutate(requireRepositoryAccess())">Submit</ion-button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
@@ -32,6 +32,7 @@ import { IonButton, IonButtons, IonContent, IonHeader, IonModal, IonTextarea, Io
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
 import { reviewRepo } from '@/repositories'
+import { assertRepositoryOwner, requireRepositoryAccess } from '@/repositories/access'
 import { errorMessage } from '@/services/errors'
 import { useLocationStore } from '@/stores/location'
 import type { FeatureKey, PlaceDetailView } from '@/types'
@@ -60,7 +61,8 @@ watch(() => props.open, (v) => {
 })
 
 const mutation = useMutation({
-  mutationFn: async () => {
+  mutationFn: async (owner: string | undefined) => {
+    assertRepositoryOwner(owner)
     const input = {
       placeId: props.place.id,
       stars: stars.value,
@@ -68,6 +70,7 @@ const mutation = useMutation({
       featureVotes: Object.fromEntries(selected.value.map((k) => [k, true])),
     }
     await loc.refresh()
+    assertRepositoryOwner(owner)
     return reviewRepo.create(
       input,
       loc.requireContributionPosition(),

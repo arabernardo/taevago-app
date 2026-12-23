@@ -7,6 +7,8 @@ import { SupabaseReportRepository } from './SupabaseReportRepository'
 import type { Place } from '@/types'
 
 const rpc = vi.hoisted(() => vi.fn())
+const online = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@/services/connectivity', () => ({ isDeviceOnline: online }))
 vi.mock('@/services/supabase', () => ({ getSupabaseClient: () => ({ rpc }) }))
 const origin = { lat: 14.6, lng: 121.1 }
 const place: Place = {
@@ -19,8 +21,9 @@ beforeEach(() => {
   user = 'b'
   installRepositoryAccess(() => user)
   rpc.mockReset()
+  online.mockReturnValue(true)
 })
-describe('D1 shared repository adapters', () => {
+describe('D2/D3 shared repository adapters', () => {
   it('reads another user’s place; applies existing view and filter rules', async () => {
     rpc.mockResolvedValue({ data: [place, { ...place, id: 'paid', access: 'paid' }], error: null })
     const list = await new SupabasePlaceRepository().getNearby({
@@ -28,11 +31,12 @@ describe('D1 shared repository adapters', () => {
     })
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({ createdBy: 'a', distanceM: 0, confirmationsNeeded: 2 })
-    expect(rpc).toHaveBeenCalledWith('taevago_nearby', { origin_lat: origin.lat, origin_lng: origin.lng, radius_m: 500 })
+    expect(rpc).toHaveBeenCalledWith('taevago_nearby', { origin_lat: origin.lat, origin_lng: origin.lng, radius_m: 500, expected_owner: 'b' })
   })
   it('an empty shared result stays empty; no seed fallback', async () => {
     rpc.mockResolvedValue({ data: [], error: null })
     expect(await new SupabasePlaceRepository().findPossibleDuplicates(origin, 'CR')).toEqual([])
+    expect(rpc).toHaveBeenCalledWith('taevago_duplicates', { origin_lat: origin.lat, origin_lng: origin.lng, expected_owner: 'b' })
   })
   it('maps details and preserves unknown distance', async () => {
     rpc.mockResolvedValue({ data: place, error: null })
@@ -62,15 +66,28 @@ describe('D1 shared repository adapters', () => {
     rpc.mockResolvedValue({ data: place, error: null })
     const input = { name: 'CR B', type: 'public' as const, access: 'free' as const, features: [], location: origin }
     await new SupabasePlaceRepository().create(input, origin)
-    expect(rpc).toHaveBeenCalledWith('taevago_create_place', { input, user_lat: origin.lat, user_lng: origin.lng })
+    expect(rpc).toHaveBeenCalledWith('taevago_create_place', { input, user_lat: origin.lat, user_lng: origin.lng, expected_owner: 'b' })
   })
   it('rejects a profile belonging to another user', async () => {
     rpc.mockResolvedValue({ data: { id: 'a' }, error: null })
     await expect(new SupabaseProfileRepository().getMe()).rejects.toThrow('Account changed')
   })
+  it('uses the aggregate count without needing other users’ IDs', async () => {
+    rpc.mockResolvedValue({ data: { ...place, confirmedBy: [], confirmationCount: 1 }, error: null })
+    expect(await new SupabasePlaceRepository().getById(place.id, null)).toMatchObject({ confirmationsNeeded: 1 })
+  })
+  it('does not queue an offline write or call the RPC', async () => {
+    online.mockReturnValue(false)
+    await expect(new SupabasePlaceRepository().confirm(place.id, origin)).rejects.toMatchObject({ code: 'SHARED_OFFLINE' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+  it.each(['ACCOUNT_CHANGED', 'SHARED_TESTER_ONLY', 'REVIEW_LIMIT', 'CONFIRM_LIMIT', 'REPORT_LIMIT', 'ALREADY_REPORTED', 'INVALID_INPUT'])('maps server error %s', async code => {
+    rpc.mockResolvedValue({ data: null, error: { message: code, code: '42501' } })
+    await expect(new SupabasePlaceRepository().confirm(place.id, origin)).rejects.toMatchObject({ code })
+  })
   it('uses the shared review read endpoint', async () => {
     rpc.mockResolvedValue({ data: [], error: null })
     expect(await new SupabaseReviewRepository().listByPlace(place.id)).toEqual([])
-    expect(rpc).toHaveBeenCalledWith('taevago_reviews', { place_uuid: place.id })
+    expect(rpc).toHaveBeenCalledWith('taevago_reviews', { place_uuid: place.id, expected_owner: 'b' })
   })
 })

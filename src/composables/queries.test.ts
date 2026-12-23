@@ -199,9 +199,9 @@ describe('Local demo repositories without network connectivity', () => {
     expect(mutation.isPaused.value).toBe(false)
   })
 
-  it('retains the online-only defaults for future server repositories', () => {
+  it('keeps shared reads online and forbids queued or retried mutations', () => {
     expect(queryDefaultsFor('supabase')).toEqual({
-      queries: { networkMode: 'online' }, mutations: { networkMode: 'online' },
+      queries: { networkMode: 'online' }, mutations: { networkMode: 'always', retry: false },
     })
   })
 })

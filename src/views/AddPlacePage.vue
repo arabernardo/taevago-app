@@ -141,6 +141,7 @@ import { useUpdateBlocker } from '@/composables/useUpdateGuard'
 import { useAndroidPageBack } from '@/composables/useAndroidBack'
 import { ACCESS_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
+import { assertRepositoryOwner, requireRepositoryAccess } from '@/repositories/access'
 import { AppError, errorMessage } from '@/services/errors'
 import { useLocationStore } from '@/stores/location'
 import { useSettingsStore } from '@/stores/settings'
@@ -208,7 +209,8 @@ const canSubmit = computed(() => meta.value.valid && !editing.value && !pinIssue
   duplicateReady.value && !needsDupeAnswer.value && !mutation.isPending.value)
 
 const mutation = useMutation({
-  mutationFn: (v: z.infer<typeof schema>) => {
+  mutationFn: ({ values: v, owner }: { values: z.infer<typeof schema>; owner: string | undefined }) => {
+    assertRepositoryOwner(owner)
     // Recheck the real clock/GPS and proximity at the write boundary; never pass
     // the selected restroom coordinates as the user's physical GPS position.
     const userPosition = loc.requireContributionPosition()
@@ -244,7 +246,7 @@ useUpdateBlocker(() => meta.value.dirty || !!confirmed.value || editing.value ||
   notDuplicate.value || mutation.isPending.value)
 
 const onSubmit = handleSubmit((values) => {
-  if (canSubmit.value) mutation.mutate(values)
+  if (canSubmit.value) mutation.mutate({ values, owner: requireRepositoryAccess() })
 })
 </script>
 

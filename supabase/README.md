@@ -22,7 +22,9 @@ content. Signup metadata supplies the initial name, with a neutral fallback
 metadata for roles, points or trust. No privileged key is required by frontend.
 
 
-## D1 — Shared restroom database foundation (read-only development preview)
+## D1 — Shared restroom database foundation (historical setup)
+
+If D2/D3 have already been applied, do not rerun the D1 security suite: the D1 RPC signatures have been replaced. Use the D2/D3 instructions below.
 
 **Do not change the live Vercel environment or Android build settings yet.**
 The existing demo users' CRs are local-device/account mock records. They are
@@ -79,5 +81,95 @@ not automatically uploaded and no local data will be deleted by this migration.
   No PostGIS extension required for D1. Revisit indexed geographical search,
   pagination/capacity, duplicate matching and concurrency before scale.
 
-The D1 SQL and frontend implementations are committed for review; migration
-application and live database verification must be performed separately.
+The owner confirmed the D1 SQL security test passed after the coordinate fix.
+D2/D3 supersede the read-only development preview and D1 RPC signatures.
+
+## D2/D3 — Account-bound contributions and server rules
+
+The D2/D3 migration adds no demo data and does not modify any applied migration.
+It enables checked write RPCs for explicitly approved verified test accounts only.
+The **private allowlist starts empty**. This security gate is in the database,
+not only the UI. Even developers have no GPS bypass in shared mode.
+
+### Apply and verify
+
+1. Confirm the intended Taevago **test** Supabase project already has the B5A
+   profile migration, D1 migration and D1 coordinates fix. Do not rerun them.
+2. In a new SQL Editor query, run the entire
+   `migrations/20261223000300_account_bound_contributions.sql` once.
+   It replaces old RPC signatures, adds the private test allowlist and
+   confirmation kind, and keeps direct table access revoked.
+3. Run `tests/account_bound_contributions.sql` in a separate query. It creates
+   synthetic accounts and fixtures, uses transaction-local Auth claims and
+   actual authenticated/anonymous database roles, then rolls back. Expect
+   **D2/D3 account and contribution security checks passed; fixtures rolled back**.
+   If it fails, roll back before retrying. Do not run the old D1 security test
+   after the new migration. This suite is not an end-to-end Auth/API test.
+4. Only after the suite passes, approve the specific verified test accounts
+   you intend to allow to write. In SQL Editor, replace example addresses
+   with your actual existing Taevago test account emails (do not share them
+   or any credentials in chat):
+
+   ```sql
+   insert into taevago_private.contribution_testers (user_id)
+   select id from auth.users
+   where email in ('test-a@example.invalid', 'test-b@example.invalid')
+     and email_confirmed_at is not null
+   on conflict do nothing;
+
+   select count(*) as approved_test_accounts
+   from taevago_private.contribution_testers;
+   ```
+
+   To revoke a tester, the owner can delete that user ID from the private
+   allowlist (does not delete their contributions or account). Do not grant
+   direct client table access or use the service-role secret in the app.
+5. Locally, set `VITE_APP_MODE=development` and `VITE_DATA_SOURCE=supabase`
+   in ignored `.env.development.local`; ensure matching public URL and
+   publishable key in `.env.local`. Restart `npm run dev`. Sign in with
+   approved account A, add a genuine nearby CR, then sign in as approved B
+   in a separate browser profile and refresh Explore. Use verified accounts
+   with real GPS near the submitted coordinates. Use a third approved account
+   to test the second independent confirmation. Nonmembers can read but
+   cannot submit. No background write queue or local mock fallback.
+6. Verify duplicate/cooldown/limit rejection, privacy, network interruption,
+   account switching, two independent confirmations and synthetic test-account
+   deletion. Test concurrent requests on actual Supabase (embedded SQL
+   tests do not simulate competing sessions or PostgREST token delivery).
+7. Do not change Vercel or Android release settings until D4/D5 are complete
+   and accepted. Shared user-generated contributions are not independently
+   verified; the live demo stays sample-only and the real-data path never
+   imports those samples.
+
+### Server rule decisions
+
+- Rolling 24 hours: 5 places, 20 reviews, 30 direct confirmations, 10 reports.
+  Reviews may confirm automatically; those implicit confirmations do not
+  earn 3 extra points or count as direct confirmation contributions.
+- Identical normalized names within 50m are rejected regardless of client
+  acknowledgement; differently named nearby restrooms require acknowledgement.
+  Closed, visible restroom records are included in duplicate checks.
+- 150m proximity for place submission/review/confirmation; reports can be
+  submitted remotely. GPS is client-reported and can be manipulated.
+- No rating or confirmation of your own restroom in shared mode; one review
+  per place per 30 days; one distinct confirmation per other account. All
+  submitted places require two independent confirmations, even for trusted users.
+  Hidden records are excluded; deletion may bring an automatically verified
+  place back to pending.
+- Points derive from non-hidden accepted records: 20/10/3; trust thresholds
+  5 and 25 eligible contributions. Levels do not bypass rules. These are not
+  moderator-approved safety ratings; D5 must define moderation/reward policy.
+- Shared results reveal only the viewer's own account identifier and total
+  confirmations, not other account IDs. Profile details and private reports
+  are not publicly accessible. Account deletion retains restroom locations
+  without creator ID and cascades dependent user contributions/allowlist.
+- The new RPC signatures include an expected account checked against the
+  verified request identity. The app fails rather than queues/retries shared
+  submissions when offline. Refresh Explore on the second device to see changes;
+  realtime subscriptions are not part of this phase.
+
+Local verification used an embedded PostgreSQL engine (PGlite, temporary
+external tooling) with minimal simulated Auth users, claims, roles and the
+actual migrations/SQL test suites. This validates SQL execution and
+database grants in that harness, not the real Supabase Auth API, concurrency,
+project configuration or live deployment.

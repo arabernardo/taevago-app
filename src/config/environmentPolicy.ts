@@ -23,7 +23,7 @@ export function resolveEnvironment(
     throw new Error(`Data source "${source}" is not implemented yet. Use VITE_DATA_SOURCE=mock in development or demo.`)
   }
   if (source === 'supabase' && (!dev || mode !== 'development')) {
-    throw new Error('Shared data is not enabled for release builds yet; D2–D5 must be completed.')
+    throw new Error('Shared data is not enabled for release builds yet; D4–D5 and database acceptance must be completed.')
   }
   if (mode === 'production') {
     throw new Error('Production requires the real backend (planned in Phase D). Use VITE_APP_MODE=demo for a sample-data release.')

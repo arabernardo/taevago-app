@@ -19,9 +19,9 @@
           <p v-if="offline" role="status">Account details may be out of date until you reconnect.</p>
           <p v-else-if="accountError" role="status">Account name unavailable. <button type="button" @click="reloadAccount()">Retry</button></p>
           <p v-if="isMock" class="muted">Local demo contributions only — not shared or synced.</p>
-          <p v-else class="muted">Shared database preview — contribution rewards are provisional.</p>
+          <p v-else class="muted">Shared database test — points are calculated from accepted contributions.</p>
           <ion-badge color="primary">{{ TRUST_LABEL[me.trustLevel] }}</ion-badge>
-          <p class="points">{{ me.points }} <small>{{ isMock ? 'demo points' : 'preview points' }}</small></p>
+          <p class="points">{{ me.points }} <small>{{ isMock ? 'demo points' : 'points' }}</small></p>
         </div>
 
         <ion-card>
@@ -37,7 +37,7 @@
         <ion-list inset lines="full">
           <ion-item><ion-label>Places added</ion-label><ion-note slot="end">{{ me.contributions.places }}</ion-note></ion-item>
           <ion-item><ion-label>Reviews written</ion-label><ion-note slot="end">{{ me.contributions.reviews }}</ion-note></ion-item>
-          <ion-item><ion-label>Places confirmed</ion-label><ion-note slot="end">{{ me.contributions.confirmations }}</ion-note></ion-item>
+          <ion-item><ion-label>{{ isMock ? 'Places confirmed' : 'Direct confirmations' }}</ion-label><ion-note slot="end">{{ me.contributions.confirmations }}</ion-note></ion-item>
         </ion-list>
       </template>
 

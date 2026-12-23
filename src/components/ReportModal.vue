@@ -38,6 +38,7 @@ import { useMutation } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { REPORT_REASON_LABEL } from '@/constants/labels'
 import { reportRepo } from '@/repositories'
+import { assertRepositoryOwner, requireRepositoryAccess } from '@/repositories/access'
 import { errorMessage } from '@/services/errors'
 import { REPORT_REASONS, type ReportReason } from '@/types'
 import { showToast } from '@/utils/toast'
@@ -53,7 +54,7 @@ const canSubmit = computed(() => Boolean(reason.value) && (!isDetailsRequired.va
 
 function submitReport() {
   if (!canSubmit.value || mutation.isPending.value) return
-  mutation.mutate()
+  mutation.mutate(requireRepositoryAccess())
 }
 watch(() => props.open, (v) => {
   if (v) {
@@ -63,7 +64,10 @@ watch(() => props.open, (v) => {
 })
 
 const mutation = useMutation({
-  mutationFn: () => reportRepo.create({ targetType: 'place', targetId: props.placeId, reason: reason.value!, note: note.value.trim() || undefined }),
+  mutationFn: (owner: string | undefined) => {
+    assertRepositoryOwner(owner)
+    return reportRepo.create({ targetType: 'place', targetId: props.placeId, reason: reason.value!, note: note.value.trim() || undefined })
+  },
   onSuccess: () => {
     emit('close')
     showToast('Report sent. Salamat!', 'success')

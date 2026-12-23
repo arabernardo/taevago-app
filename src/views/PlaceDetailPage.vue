@@ -67,7 +67,7 @@
             <strong>Still here?</strong>
             <LocationNotice :message="loc.contributionIssue" />
             <div class="confirm-btns">
-              <ion-button size="small" fill="outline" :disabled="!!loc.contributionIssue || confirm.isPending.value" @click="confirm.mutate()">👍 Yes, still here</ion-button>
+              <ion-button size="small" fill="outline" :disabled="!!loc.contributionIssue || confirm.isPending.value" @click="confirm.mutate({ id: props.id, owner: requireRepositoryAccess() })">👍 Yes, still here</ion-button>
               <ion-button size="small" fill="outline" color="danger" @click="openReport('closed')">🚫 It's closed</ion-button>
             </div>
           </ion-card-content>
@@ -116,6 +116,7 @@ import WalkingDirectionsButton from '@/components/WalkingDirectionsButton.vue'
 import { usePlace, useReviews } from '@/composables/queries'
 import { ACCESS_LABEL, FEATURE_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
+import { assertRepositoryOwner, requireRepositoryAccess } from '@/repositories/access'
 import { errorMessage } from '@/services/errors'
 import { formatDistance, haversineM, isGeographicCoordinate } from '@/services/geo'
 import { featureVerdict, hasEnoughRatings } from '@/services/scoring'
@@ -163,9 +164,10 @@ function openReport(reason?: ReportReason) {
 }
 
 const confirm = useMutation({
-  mutationFn: async () => {
-    const id = props.id
+  mutationFn: async ({ id, owner }: { id: string; owner: string | undefined }) => {
+    assertRepositoryOwner(owner)
     await loc.refresh()
+    assertRepositoryOwner(owner)
     return placeRepo.confirm(id, loc.requireContributionPosition())
   },
   onSuccess: async () => {

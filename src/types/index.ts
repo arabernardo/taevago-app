@@ -67,7 +67,10 @@ export interface Place {
   ratingAvg: number
   ratingCount: number
   createdBy: string
+  /** Shared payload exposes only the viewer ID (if confirmed), not other accounts. */
   confirmedBy: string[]
+  /** Shared total; mock fixtures continue to use confirmedBy.length. */
+  confirmationCount?: number
   lastConfirmedAt: string | null
   createdAt: string
 }

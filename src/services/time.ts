@@ -126,9 +126,9 @@ export function timeAgo(iso: string | null, now: Date = new Date()): string {
 }
 
 /** Legacy newly-created places filled lastConfirmedAt with createdAt even without confirmation. */
-export function confirmedAt(place: Pick<Place, 'lastConfirmedAt' | 'createdAt' | 'confirmedBy' | 'ratingCount'>, now = new Date()): string | null {
+export function confirmedAt(place: Pick<Place, 'lastConfirmedAt' | 'createdAt' | 'confirmedBy' | 'confirmationCount' | 'ratingCount'>, now = new Date()): string | null {
   const stamp = place.lastConfirmedAt
-  if (!stamp || (stamp === place.createdAt && !place.confirmedBy?.length && !place.ratingCount)) return null
+  if (!stamp || (stamp === place.createdAt && !(place.confirmationCount ?? place.confirmedBy?.length) && !place.ratingCount)) return null
   const timestamp = Date.parse(stamp)
   return Number.isFinite(timestamp) && timestamp <= now.getTime() ? stamp : null
 }

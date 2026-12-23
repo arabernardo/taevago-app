@@ -45,8 +45,11 @@ export class SupabasePlaceRepository implements PlaceRepository {
   }
 
   async findPossibleDuplicates(location: LatLng, _name: string): Promise<PlaceView[]> {
-    // The D1 server uses a conservative 50m duplicate radius regardless of name.
-    return (await nearby(location, DUPLICATE_RADIUS_M)).sort((a, b) => a.distanceM - b.distanceM)
+    // Match the server duplicate check, including visible closed restrooms.
+    validatePoint(location)
+    const rows = await sharedRpc<Place[]>('taevago_duplicates', { origin_lat: location.lat, origin_lng: location.lng })
+    return rows.map(p => toPlaceView(normalizePlace(p), location))
+      .filter(p => p.distanceM <= DUPLICATE_RADIUS_M).sort((a, b) => a.distanceM - b.distanceM)
   }
 
   async create(input: NewPlaceInput, userLocation: LatLng): Promise<PlaceView> {

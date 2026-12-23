@@ -1,6 +1,6 @@
 <template>
   <p v-if="appEnvironment.dataSource === 'supabase'" class="demo-notice">
-    Shared database preview · Read-only until contribution security checks are complete. Not for real navigation.
+    Shared database test · Contributions are shared for approved test accounts. Not for real navigation.
   </p>
   <p v-else-if="appEnvironment.mode === 'demo'" class="demo-notice">
     Demo · Sample restroom data. Added CRs stay on this account and device; not shared. Do not use for real navigation.

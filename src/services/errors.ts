@@ -1,5 +1,5 @@
 import { LocationError } from './location'
-import { MAX_CONTRIBUTE_DISTANCE_M, MAX_NEW_PLACES_PER_DAY, REVIEW_COOLDOWN_DAYS } from '@/constants/rules'
+import { MAX_CONTRIBUTE_DISTANCE_M, MAX_NEW_PLACES_PER_DAY, MAX_REVIEWS_PER_DAY, MAX_CONFIRMATIONS_PER_DAY, MAX_REPORTS_PER_DAY, REVIEW_COOLDOWN_DAYS } from '@/constants/rules'
 
 export type AppErrorCode =
   | 'TOO_FAR'
@@ -12,6 +12,14 @@ export type AppErrorCode =
   | 'OWN_PLACE'
   | 'NOT_FOUND'
   | 'SHARED_READ_ONLY'
+  | 'ACCOUNT_CHANGED'
+  | 'SHARED_TESTER_ONLY'
+  | 'SHARED_OFFLINE'
+  | 'INVALID_INPUT'
+  | 'REVIEW_LIMIT'
+  | 'CONFIRM_LIMIT'
+  | 'REPORT_LIMIT'
+  | 'ALREADY_REPORTED'
 
 export class AppError extends Error {
   code: AppErrorCode
@@ -30,9 +38,17 @@ const MESSAGES: Record<AppErrorCode, string> = {
   DUPLICATE: 'A similar place already exists nearby. Please check the suggestions first.',
   ALREADY_REVIEWED: `You already reviewed this place. You can review it again after ${REVIEW_COOLDOWN_DAYS} days.`,
   ALREADY_CONFIRMED: 'You already confirmed this place.',
-  OWN_PLACE: 'You cannot confirm a place you added yourself.',
+  OWN_PLACE: 'You cannot rate or confirm a place you added yourself.',
   NOT_FOUND: 'We could not find that place.',
   SHARED_READ_ONLY: 'Shared contributions are not enabled yet. No changes were saved.',
+  ACCOUNT_CHANGED: 'Your account changed. Please sign in again and retry.',
+  SHARED_TESTER_ONLY: 'This account is not approved for shared contribution testing yet.',
+  SHARED_OFFLINE: 'Connect to the internet before submitting or refreshing shared information.',
+  INVALID_INPUT: 'Some details are invalid. Please check your entry and try again.',
+  REVIEW_LIMIT: `You can submit up to ${MAX_REVIEWS_PER_DAY} reviews in 24 hours.`,
+  CONFIRM_LIMIT: `You can submit up to ${MAX_CONFIRMATIONS_PER_DAY} direct confirmations in 24 hours.`,
+  REPORT_LIMIT: `You can send up to ${MAX_REPORTS_PER_DAY} reports in 24 hours.`,
+  ALREADY_REPORTED: 'You already sent this report in the last 24 hours.',
 }
 
 export function errorMessage(e: unknown): string {
