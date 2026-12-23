@@ -1,7 +1,10 @@
-import type { Map as LibreMap, Marker, GeoJSONSource } from 'maplibre-gl'
+import { Map as LibreMap, type Marker, type GeoJSONSource, setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Feature, FeatureCollection, Point } from 'geojson'
 import { isMapCoordinate, mapCoordinates } from '@/config/map'
 import type { PlaceView } from '@/types'
+
+setWorkerUrl(workerUrl)
 
 export const RESTROOM_SOURCE_ID = 'taevago-restrooms'
 export const RESTROOM_LAYER_ID = 'taevago-restroom-marker-index'

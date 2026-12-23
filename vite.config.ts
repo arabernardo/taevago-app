@@ -82,7 +82,11 @@ export default defineConfig(({ command, mode }) => {
           },
         },
       },
+      target: 'es2021',
     },
     test: { environment: 'jsdom', include: ['src/**/*.test.ts'] },
+    worker: {
+      format: 'es'
+    }
   }
 })

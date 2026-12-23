@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
-import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl'
+import { type GeoJSONSource, Map as LibreMap, type Marker, setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import {
   isMapCoordinate, mapCoordinates, MAP_LOAD_TIMEOUT_MS, MAP_SLOW_LOAD_MS, MAP_LOCATION_LABELS,
   radiusBounds, resolveMapStyleUrl, searchRadiusFeature, SEARCH_RADIUS_SOURCE_ID,
@@ -7,6 +8,8 @@ import {
 } from '@/config/map'
 import type { LatLng, PlaceView } from '@/types'
 import { createRestroomMarkers, type ClusterChoice } from './restroomMarkers'
+
+setWorkerUrl(workerUrl)
 
 export interface MapInput {
   center: LatLng
