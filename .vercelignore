@@ -1,0 +1,10 @@
+# Upload only the web source and tracked build defaults, not local credentials.
+.env
+.env.local
+.env.*.local
+.vercel/
+node_modules/
+dist/
+docs/
+ios/
+android/

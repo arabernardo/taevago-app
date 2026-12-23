@@ -441,11 +441,14 @@ Use the [detailed setup and acceptance guide](AUTHENTICATION_SETUP_AND_ACCEPTANC
 - [ ] Mobile portrait/landscape, keyboard, accessibility, HTTPS email/OAuth callbacks (B6), native callback/secure storage (C5/C7); capture actual screenshots in E.
 
 ### B6. Deploy to Vercel
-- [ ] Use Vite framework, npm ci, npm run build, dist output and VITE_DATA_SOURCE=mock for the authenticated labeled demo; B5A is a prerequisite. Set public Supabase configuration in Vercel and verify hosted email/OAuth redirects, recovery and mandatory route guards.
-- [ ] Create vercel.json with SPA routing fallback; verify src/router/index.ts.
-- [ ] Document deployment in README.md and .env.example.
+- [x] B6.1 — Add Vercel Vite build configuration, actual-route-only SPA rewrites (including all authentication callbacks), basic demo security/cache headers, local source-upload exclusions and route configuration regression tests. Document setup in README, environment template and [Vercel deployment guide](VERCEL_DEPLOYMENT.md). TypeScript, automated suite (including four new hosting tests), production build with synthetic public configuration and PWA verification passed locally. Tests validate configuration, not Vercel CDN behavior. No application logic or dependency changes.
+- [ ] B6.2 — Owner links a dedicated Vercel demo project from the feature branch, selects Node 22.x and sets public Supabase configuration in Production/Preview. Keep main unchanged; no automatic default-branch deployment.
+- [ ] B6.3 — Deploy authenticated labeled demo; verify deployment protection and avoid assigning public production domain until intended. Record exact HTTPS URL.
+- [ ] B6.4 — Configure Supabase hosted email confirmation, recovery and Google return URLs.
+- [ ] B6.5 — Configure exact hosted Google OAuth JavaScript origin, retain Supabase callback, keep Testing audience.
+- [ ] B6.6 — Hosted smoke verification, direct links, email/OAuth callbacks, headers, mobile GPS and labeled demo. Full manual acceptance remains deferred; no public product release before Phase D/legal/acceptance.
 
-Hosting places the app on an internet-accessible server. SPA routing lets the client handle page navigation; direct links need a hosting fallback to index.html.
+Hosting places the app on an internet-accessible server. SPA routing lets the client handle page navigation; direct links need a hosting fallback to index.html. Vercel production-target build terminology is not the same as production-ready Taevago data. A noindex header is not access control. No Vercel project or hosted configuration has been verified yet.
 
 ### B7. Test installation
 - [ ] HTTPS and manifest load.

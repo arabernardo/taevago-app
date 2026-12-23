@@ -299,3 +299,7 @@ data and legal consent, and consolidated live acceptance remain pending.
 the original generated artwork, feature graphic, six screenshot layouts,
 editable screenshot templates and listing copy. Real Android captures and
 final exports remain pending. These files are not part of the app bundle.
+
+## Vercel deployment (B6)
+
+Follow the [Vercel deployment guide](docs/VERCEL_DEPLOYMENT.md) to link a dedicated demo project, configure public environment values, deploy the feature branch and configure the exact hosted authentication callbacks. The checked-in hosting configuration is ready; actual hosting and hosted verification require owner access. Do not publish the demo as a real restroom service.
