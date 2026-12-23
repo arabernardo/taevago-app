@@ -24,6 +24,7 @@ import { useLocationStore } from '@/stores/location'
 import { clearMockMemory } from '@/repositories/mock/db'
 import { useFiltersStore } from '@/stores/filters'
 import { useSettingsStore } from '@/stores/settings'
+import { accountProfileQuery } from '@/composables/accountProfile'
 
 useSettingsStore() // applies only allowed developer settings to the mock layer
 const location = useLocationStore()
@@ -79,6 +80,11 @@ watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed
   }
   if (allowed && !isAuthPreviewRoute(route.path)) void location.ensure()
 }, { flush: 'pre' })
+// Start loading the name as soon as an eligible session exists, without
+// delaying Explore. Run after the account-change cache cleanup above.
+watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id]) => {
+  if (allowed && id && navigator.onLine !== false) void queryClient.prefetchQuery(accountProfileQuery(id))
+}, { immediate: true })
 watch(() => route.path, () => { if (canUseLocation()) void location.ensure() })
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)

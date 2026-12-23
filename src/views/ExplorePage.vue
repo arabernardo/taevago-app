@@ -47,25 +47,31 @@
       </div>
 
       <template v-else-if="places">
-        <div v-if="view === 'map'" class="map-layout" :class="{ 'map-empty': !places.length }">
+        <div v-if="view === 'map'" class="map-layout">
           <MapView ref="mapView" :center="loc.position" :location-status="mapLocationStatus" :places="places" :radius-m="filters.radiusM" :selected-id="selectedId" @select="selectedId = selectedId === $event ? null : $event" @show-list="view = 'list'" />
           <div v-if="selected" class="selected-place">
             <ion-button fill="clear" size="small" @click="selectedId = null">Clear selection</ion-button>
             <PlaceCard :place="selected" />
           </div>
+          <section v-else-if="!places.length" class="map-no-results" aria-label="Nearby search results">
+            <p role="status">{{ emptyMessage }}</p>
+            <div class="map-empty-actions">
+              <ion-button fill="outline" @click="filters.reset()">Clear filters</ion-button>
+              <ion-button router-link="/tabs/add">Add one</ion-button>
+            </div>
+          </section>
         </div>
 
         <template v-else>
           <p class="section-title">{{ places.length }} nearby · within {{ formatDistance(filters.radiusM) }}</p>
           <PlaceCard v-for="p in places" :key="p.id" :place="p" />
+          <div v-if="!places.length" class="empty-state">
+            <span class="big">🕳️</span>
+            <p>{{ emptyMessage }}</p>
+            <ion-button fill="outline" @click="filters.reset()">Clear filters</ion-button>
+            <ion-button router-link="/tabs/add">Add one</ion-button>
+          </div>
         </template>
-
-        <div v-if="!places.length" class="empty-state">
-          <span class="big">🕳️</span>
-          <p>No CR found within {{ formatDistance(filters.radiusM) }} with these filters.</p>
-          <ion-button fill="outline" @click="filters.reset()">Clear filters</ion-button>
-          <ion-button router-link="/tabs/add">Add one</ion-button>
-        </div>
       </template>
 
     </ion-content>
@@ -100,10 +106,14 @@ import { useNetwork } from '@/composables/useNetwork'
 import { formatDistance } from '@/services/geo'
 import { useFiltersStore } from '@/stores/filters'
 import { useLocationStore } from '@/stores/location'
+import { appEnvironment } from '@/config/environment'
 import type { MapLocationStatus } from '@/config/map'
 
 const loc = useLocationStore()
 const filters = useFiltersStore()
+const emptyMessage = computed(() =>
+  `No ${appEnvironment.dataSource === 'mock' ? 'sample CRs' : 'CRs'} found within ${formatDistance(filters.radiusM)} with these filters.`,
+)
 const mapLocationStatus = computed<MapLocationStatus>(() =>
   loc.fix?.isMock ? 'mock' : loc.emergencyIssue ? 'uncertain' : 'reported',
 )
@@ -139,7 +149,10 @@ async function onRefresh(ev: CustomEvent) {
 <style scoped>
 .count { position: absolute; top: 2px; right: 0; font-size: 0.65rem; }
 .map-layout { display: flex; flex-direction: column; min-height: 100%; }
-.map-layout.map-empty { min-height: 0; }
+.map-no-results { flex: 0 0 auto; padding: 0 12px 8px; text-align: center; color: var(--ion-color-medium); }
+.map-no-results p { margin: 0 0 4px; font-size: 0.875rem; }
+.map-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.map-empty-actions ion-button { min-height: 44px; margin: 0; }
 .selected-place { flex: 0 0 auto; }
 .selected-place > ion-button { display: block; margin: 0 12px 0 auto; width: fit-content; }
 @media (orientation: landscape) and (max-height: 500px) {

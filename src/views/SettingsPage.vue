@@ -70,6 +70,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { appEnvironment } from '@/config/environment'
 import { resetMockData } from '@/repositories'
+import { accountProfileQuery } from '@/composables/accountProfile'
 import { updateAccountDisplayName, readAccountProfile, validateDisplayName } from '@/services/profile'
 import { showToast } from '@/utils/toast'
 import { useUpdateBlocker } from '@/composables/useUpdateGuard'
@@ -130,7 +131,11 @@ async function saveName() {
   try {
     const profile = await updateAccountDisplayName(owner, name.value)
     if (auth.user?.id !== owner || !auth.canAccessCore()) return
-    qc.setQueryData(['account-profile', owner], profile)
+    const { queryKey } = accountProfileQuery(owner)
+    // An account read started before the edit must not overwrite the saved name.
+    await qc.cancelQueries({ queryKey, exact: true })
+    if (auth.user?.id !== owner || !auth.canAccessCore()) return
+    qc.setQueryData(queryKey, profile)
     clearAction()
     showToast('Display name updated', 'success')
   } catch { if (action.value === 'edit') actionError.value = 'Could not save display name. Try again.' }

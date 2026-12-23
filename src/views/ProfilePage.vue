@@ -10,8 +10,10 @@
       <div v-if="!me" class="empty-state"><ion-spinner name="crescent" /></div>
       <template v-else>
         <div class="head">
-          <div class="avatar">{{ displayName[0] }}</div>
-          <h2>{{ displayName }}</h2>
+          <div class="avatar" aria-hidden="true">{{ displayName ? Array.from(displayName)[0] : '👤' }}</div>
+          <h2 v-if="displayName">{{ displayName }}</h2>
+          <h2 v-else-if="!offline && !accountError" class="muted" role="status">Loading your name…</h2>
+          <h2 v-else class="muted">Name unavailable</h2>
           <p v-if="auth.user?.email_confirmed_at">Verified email</p>
           <p v-if="auth.user?.email" class="account-email">{{ auth.user.email }}</p>
           <p v-if="offline" role="status">Account details may be out of date until you reconnect.</p>
@@ -57,18 +59,17 @@ import { useMe } from '@/composables/queries'
 import { TRUST_LABEL } from '@/constants/labels'
 import { TRUST_THRESHOLDS } from '@/services/scoring'
 import { useAuthStore } from '@/stores/auth'
-import { readAccountProfile } from '@/services/profile'
+import { accountProfileQuery } from '@/composables/accountProfile'
 
 const { data: me } = useMe()
 const auth = useAuthStore()
 const { offline } = useNetwork()
 const owner = computed(() => auth.user?.id ?? '')
-const { data: account, isError: accountError, refetch: reloadAccount } = useQuery({
-  queryKey: computed(() => ['account-profile', owner.value] as const),
-  queryFn: ({ queryKey: [, id] }) => readAccountProfile(id),
-  enabled: computed(() => !offline.value && auth.coreAllowed && !!owner.value), networkMode: 'online', retry: false,
-})
-const displayName = computed(() => account.value?.id === owner.value ? account.value.displayName : 'Tae Hero')
+const { data: account, isError: accountError, refetch: reloadAccount } = useQuery(computed(() => ({
+  ...accountProfileQuery(owner.value),
+  enabled: !offline.value && auth.coreAllowed && !!owner.value,
+})))
+const displayName = computed(() => auth.coreAllowed && account.value?.id === owner.value ? account.value.displayName : '')
 
 const nextLevel = computed(() => {
   if (!me.value) return null
