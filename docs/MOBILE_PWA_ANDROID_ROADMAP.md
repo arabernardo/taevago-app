@@ -451,16 +451,17 @@ Use the [detailed setup and acceptance guide](AUTHENTICATION_SETUP_AND_ACCEPTANC
   - [x] B6.6.2 — Fix the portrait map when no sample CRs match: keep the map in the expanding layout, show compact empty-result actions below it, retain list empty state and short-landscape scrolling.
   - [x] B6.6.3 — Prefetch the authenticated profile name without delaying Explore; share the account-keyed in-memory query, retain the last known name during refetch, use a neutral loading/unavailable message instead of the fake Tae Hero name, and prevent stale reads from overwriting a Settings rename. Existing account-access cache cleanup and server ownership checks retained.
   - [x] B6.6.2–B6.6.3 automated checks: TypeScript, 403 tests (8 new component regressions), demo production build with synthetic public configuration, PWA artifact checks (including bundled map worker in precache).
+  - [x] Owner smoke acceptance (2026-12-23): iPhone portrait map with no results now fills the available space (screenshot reviewed); owner confirmed display name is now correct. This is not full acceptance of landscape, offline, or two-account behavior.
   - [ ] Consolidated hosted/device acceptance: redeploy latest branch; confirm empty-result portrait map fills available space with compact actions and visible emergency/tab controls, results and selection remain functional, list fallback and short-landscape scrolling work; Profile uses correct name on first visit/revisit and after Settings rename, neutral status on cold/failed load, cached name offline, no previous account name after switching; confirm no regression in mobile map, login or PWA update flow. Physical iPhone/Android and live two-account tests remain pending.
 
 Hosting places the app on an internet-accessible server. SPA routing lets the client handle page navigation; direct links need a hosting fallback to index.html. Vercel production-target build terminology is not the same as production-ready Taevago data. A noindex header is not access control. Owner reported the dedicated demo at https://taevago-demo.vercel.app/ is accessible and showed the map loading in desktop and iPhone screenshots. Full hosted settings, deployment protection, and callback verification are not yet recorded as accepted.
 
 ### B7. Test installation
-- [ ] HTTPS and manifest load.
-- [ ] Correct icon and Chrome installation option.
-- [ ] Home-screen launch, standalone display and no desktop frame.
-- [ ] Offline launch and freshness warnings.
-- [ ] Update prompt, direct links and refresh.
+- [x] B7.1 — Review existing PWA configuration and built-artifact verification. Latest B6.6 fixes passed 403 tests, TypeScript, production build and PWA verification; existing standalone manifest, approved icon assets and explicit web-only worker registration retained. No code changes necessary for installation.
+- [x] B7.2 — Hosted public-entry smoke check: HTTPS welcome page opens at https://taevago-demo.vercel.app/ and links to the manifest and Apple touch icon. This does not verify the actual hosted manifest response or installed worker lifecycle.
+- [x] B7.3 — Document installation instructions and acceptance expectations in [PWA installation guide](PWA_INSTALLATION.md), including iPhone, Android, desktop inspection, offline and session behavior, and safe updates.
+- [ ] B7.4 — Consolidated device acceptance: correct icon, HTTPS manifest/service worker, install option, standalone home-screen launch without browser chrome or desktop phone frame, auth/session, GPS/map/list, offline shell and truthful freshness/fallback warnings, reconnect, update prompt and direct routes. Defer full manual acceptance until the end as requested by owner. Do not mark device installation passed until observed.
+- [ ] B7.5 — Record device results and resolve installation-specific issues before final release. Phase C implementation may proceed while manual acceptance is deferred.
 
 Estimated basic PWA effort: 1–2 days, excluding advanced caching. No Play Console account required.
 
