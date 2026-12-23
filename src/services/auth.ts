@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './supabase'
+import { resolveSupabaseConfig } from '@/config/supabaseConfig'
 import type { AuthListener, RegistrationInput, RegistrationResult } from '@/types/auth'
 
 function callbackUrl() {
@@ -44,7 +45,8 @@ export const authService = {
     })
     if (error || !data.url) throw new Error('Google sign-in unavailable')
     const url = new URL(data.url)
-    if (url.protocol !== 'https:' || url.origin !== new URL(import.meta.env.VITE_SUPABASE_URL).origin ||
+    const config = resolveSupabaseConfig(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
+    if (url.protocol !== 'https:' || url.origin !== config.url ||
         url.pathname !== '/auth/v1/authorize') throw new Error('Invalid authorization destination')
     return url.href
   },
