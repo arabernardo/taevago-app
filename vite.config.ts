@@ -14,12 +14,13 @@ export default defineConfig(({ command, mode }) => {
     resolveSupabaseConfig(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY)
   }
 
+  const nativeBuild = process.env.TAEVAGO_NATIVE_BUILD === '1'
   return {
     plugins: [
       vue(),
       // Build-only PWA; App.vue/usePWA register explicitly on secure web origins.
       // No worker in development or native WebViews.
-      ...(command === 'build' ? [VitePWA({
+      ...(command === 'build' && !nativeBuild ? [VitePWA({
         injectRegister: null,
         registerType: 'prompt',
         devOptions: { enabled: false },

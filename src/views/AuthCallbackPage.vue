@@ -21,6 +21,7 @@
   </ion-page>
 </template>
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { IonContent, IonPage } from '@ionic/vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
@@ -36,7 +37,7 @@ onMounted(async () => {
   try {
     // Replace history entry before contacting provider; do not retain code in URL.
     await router.replace({ path: '/auth/callback', query: {}, hash: '' })
-    if (!code || navigator.onLine === false) throw new Error('Invalid confirmation')
+    if (!code || !isDeviceOnline()) throw new Error('Invalid confirmation')
     await auth.exchangeConfirmationCode(code)
     state.value = 'success'
   } catch {

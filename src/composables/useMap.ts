@@ -1,3 +1,4 @@
+import { nativeConnected, isDeviceOnline } from '@/services/connectivity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { type GeoJSONSource, Map as LibreMap, type Marker, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -44,7 +45,7 @@ export function useMap(
   const status = ref<'loading' | 'ready' | 'error'>('loading')
   const error = ref<string | null>(null)
   // Browser connectivity is a hint, not proof that the tile provider is reachable.
-  const offline = ref(navigator.onLine === false)
+  const offline = ref(!isDeviceOnline())
   const slow = ref(false)
   const mapWarning = ref<string | null>(null)
   const markerWarning = ref<string | null>(null)
@@ -109,6 +110,7 @@ export function useMap(
   }
 
   function onOffline() {
+    if (nativeConnected.value === true) return
     offline.value = true
     if (status.value !== 'ready') {
       fail('You appear to be offline. Reconnect and retry, or use the list view.', true)
@@ -118,6 +120,7 @@ export function useMap(
   }
 
   function onOnline() {
+    if (nativeConnected.value === false) return
     if (!offline.value) return
     offline.value = false
     if (status.value === 'error' && offlineFailure) {
@@ -222,7 +225,7 @@ export function useMap(
   }
 
   function pickCoordinates(coordinates: LatLng) {
-    if (disposed || !map || !canPick.value || !input.picking || navigator.onLine === false) return
+    if (disposed || !map || !canPick.value || !input.picking || !isDeviceOnline()) return
     if (!Number.isFinite(coordinates.lng)) return
     // A repeated world on the map can report longitude outside [-180, 180].
     const lng = coordinates.lng >= -180 && coordinates.lng <= 180
@@ -255,7 +258,7 @@ export function useMap(
     mapWarning.value = null
     markerWarning.value = null
     offlineFailure = false
-    offline.value = navigator.onLine === false
+    offline.value = !isDeviceOnline()
     fitPending = true
 
     if (offline.value) {
@@ -364,6 +367,7 @@ export function useMap(
   watch(() => input.places, () => restroomMarkers?.updatePlaces(), { flush: 'post' })
   watch(() => input.selectedId, () => restroomMarkers?.updateSelection(), { flush: 'post' })
 
+  watch(nativeConnected, connected => { if (connected === false) onOffline(); else if (connected === true) onOnline() }, { flush: 'sync' })
   onMounted(() => {
     window.addEventListener('offline', onOffline)
     window.addEventListener('online', onOnline)

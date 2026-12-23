@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { computed, reactive, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
@@ -105,7 +106,7 @@ async function submit() {
   failure.value = ''
   errors.value = validateLogin(fields)
   if (Object.keys(errors.value).length) return
-  if (navigator.onLine === false) {
+  if (!isDeviceOnline()) {
     failure.value = 'You are offline. Connect to the internet to log in.'
     return
   }

@@ -13,6 +13,7 @@
   </main></ion-content></ion-page>
 </template>
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { IonPage, IonContent, onIonViewWillLeave } from '@ionic/vue'
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -35,7 +36,7 @@ async function submit() {
   if (pending.value || auth.busy || remainingCooldown(auth.resetCooldownUntil)) return
   error.value = ''; sent.value = false
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { error.value = 'Enter a valid email address.'; return }
-  if (navigator.onLine === false) { error.value = 'Connect to the internet to request a reset.'; return }
+  if (!isDeviceOnline()) { error.value = 'Connect to the internet to request a reset.'; return }
   const attempt = generation
   pending.value = true
   try {

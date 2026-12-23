@@ -1,6 +1,6 @@
 <template>
   <p v-if="appEnvironment.mode === 'demo'" class="demo-notice">
-    Demo · Sample restroom data. Do not use for real navigation.
+    Demo · Sample restroom data. Added CRs stay on this account and device; not shared. Do not use for real navigation.
   </p>
 </template>
 

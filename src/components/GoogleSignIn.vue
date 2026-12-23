@@ -9,6 +9,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { ref, onBeforeUnmount } from 'vue'
 import { onIonViewWillLeave } from '@ionic/vue'
 import { useRoute } from 'vue-router'
@@ -27,7 +28,7 @@ onBeforeUnmount(clear)
 async function start() {
   if (!ack.value || pending.value || props.disabled || auth.busy) return
   failure.value = ''
-  if (navigator.onLine === false) { failure.value = 'Connect to the internet to continue with Google.'; return }
+  if (!isDeviceOnline()) { failure.value = 'Connect to the internet to continue with Google.'; return }
   const attempt = generation
   pending.value = true
   try {

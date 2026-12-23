@@ -1,4 +1,5 @@
-import { onMounted, onUnmounted, readonly, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { nativeConnected } from '@/services/connectivity'
 
 /** A browser connectivity hint, not a guarantee that a remote service works. */
 export function useNetwork() {
@@ -24,5 +25,5 @@ export function useNetwork() {
     document.removeEventListener('visibilitychange', onVisibilityChange)
   })
 
-  return { offline: readonly(offline) }
+  return { offline: computed(() => nativeConnected.value === null ? offline.value : !nativeConnected.value) }
 }

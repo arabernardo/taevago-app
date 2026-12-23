@@ -3,7 +3,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 const config: CapacitorConfig = {
   appId: 'ph.taevago.app',
   appName: 'Taevago',
-  webDir: 'dist',
+  webDir: 'dist-native',
   backgroundColor: '#f6f7f9',
   plugins: {
     SystemBars: {

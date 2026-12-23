@@ -529,10 +529,10 @@ Coarse location is approximate; fine location is more precise. See [Capacitor Ge
 | C5.3 — External map navigation (implemented; device acceptance pending) | src/services/navigation.ts, src/components/WalkingDirectionsButton.vue, src/views/EmergencyPage.vue |
 | C5.4 — System bars and safe areas (implemented; device acceptance pending) | capacitor.config.ts, MainActivity.java, styles.xml, src/main.ts, src/theme/variables.css |
 | C5.5 — Keyboard (implemented; device acceptance pending) | AndroidManifest.xml, src/composables/useAndroidKeyboard.ts, src/App.vue |
-| C5.6 — Persistent settings | src/composables/usePersistedRef.ts |
-| C5.7 — Network status | new src/composables/useNetwork.ts |
-| C5.8 — Hide PWA install prompt | new src/composables/usePWA.ts |
-| C5.9 — Disable native service worker registration | src/main.ts, vite.config.ts |
+| C5.6 — Persistent settings (implemented; device acceptance pending) | src/composables/usePersistedRef.ts, src/views/ExplorePage.vue, settings store |
+| C5.7 — Network status (implemented; device acceptance pending) | src/composables/useNativeNetwork.ts, useNetwork.ts, src/services/connectivity.ts, App.vue, online action boundaries |
+| C5.8 — Hide PWA install prompt (implemented; device acceptance pending) | src/main.ts, vite.config.ts, scripts/build-native.mjs |
+| C5.9 — Disable native service worker registration (implemented; device acceptance pending) | capacitor.config.ts, vite.config.ts, scripts/build-native.mjs, scripts/verify-native.mjs, package.json |
 | C5.10 — Native authentication | Supabase session storage, system browser OAuth/PKCE, app callback/deep links, email verification/recovery and logout; test emulator and device where available |
 
 Application lifecycle describes opening, closing, backgrounding and resuming an app.
@@ -574,7 +574,20 @@ App Launcher is already installed for A5.6; @capacitor/app 8.1.3 is now installe
 - [x] Password fix plus C5.4–C5.5 batch: TypeScript, 492/492 automated tests (22 new), production demo build with synthetic public configuration, PWA verification and Android sync passed. Native Java/Gradle compilation, device insets and actual keyboard behavior remain unverified in the automation workspace.
 - [ ] Consolidated C7 acceptance: type in Register/Login/Reset, Settings display name/delete password, Add CR name/location/price, Rate and Report textareas; focused controls accessible, scroll while keyboard open, manual Back hides keyboard first, submit/cancel actions reachable, rotation while typing, no permanent gaps after keyboard closes, no unexpected horizontal overflow; browser/PWA regression.
 
-C5.6–C5.9 (persistent settings, network and native PWA behavior) are next; manual verification is deferred to consolidated acceptance as requested by the owner.
+#### C5.6 — Persistent settings (implemented)
+- [x] Pin Capacitor Preferences 8.0.2. Persist the device-level non-sensitive Explore Map/List choice, using native Preferences and validated best-effort migration of its existing localStorage value, with serialized writes and delayed hydration protection; web/PWA use localStorage. Offline cold start prefers List without overwriting the saved choice just by restoring it. Keep developer settings development-only and account data, filters, GPS and credentials out of Preferences; filters still reset on account change.
+- [ ] Consolidated C7 acceptance: change Map/List, force-stop/reopen and restart device, verify restored preference; offline list, invalid values, storage failure and web/PWA regression. Uninstall clears native preferences.
+
+#### C5.7 — Network status (implemented)
+- [x] Pin Capacitor Network 8.0.2. Shared native connection state with one app-level listener and status refresh on resume, browser hint fallback, race-safe status updates, per-listener cleanup. Feed query online manager and existing authentication reconnect flow; reuse network hint at map, account and other existing online action boundaries. Mock repository still works offline; no shared data synchronization or guarantee of reachability.
+- [ ] Consolidated C7 acceptance: airplane mode, Wi-Fi/cellular transitions, disconnect/reconnect, status banner, map picker, auth and profile operations, resume and no duplicate reconnect; test browser fallback and real remote failures.
+
+#### C5.8–C5.9 — Native-only build and PWA isolation (implemented)
+- [x] Android now bundles dist-native (supersedes original C1/C3 dist instruction). npm run android:sync builds the separate production-mode native output, verifies it, then syncs. It does not deploy or modify web dist. Native artifact contains no PWA manifest, service worker, Workbox runtime or injected registration. Suppress native install prompt event and keep existing native worker registration/update guard; web/PWA still build to dist with existing verification. No global cache deletion or remote app URL.
+- [x] Batch automated verification: 502/502 tests (10 new preference/network cases), TypeScript, separate synthetic-config native and web production builds, native artifact verification, Android sync and PWA verification passed. SDK compilation and actual device lifecycle/reconnect/storage remain unverified.
+- [ ] Consolidated C7 acceptance: inspect native assets, no install or web update prompt, no app worker registration, offline native shell, web install/update behavior unchanged. Verify physical devices and APK compilation.
+
+C5.10 remains the next Android-specific implementation task. Owner now has testers and requested shared CRs; prioritize Phase D shared-data prerequisites next rather than treating a demo APK as a real shared database. Manual acceptance remains deferred to the end.
 
 ### C6. Branding
 - Reuse the approved B3 icon artwork; platform-specific files are still required.
@@ -598,6 +611,8 @@ APK is a directly installable Android package. AAB is an Android bundle intended
 ## 7. Phase D — Public release prerequisites
 
 Phases A–C use a labeled demo; B5A introduces real mandatory accounts and profiles before B6. Shared restroom records remain Phase D. Do not present mock locations as real restroom information.
+
+**Owner-reported tester blocker (2026-12-23):** Users cannot see one another's CR submissions because repositories/index.ts always selects mock repositories and repositories/mock/db.ts stores a separate localStorage database per account and origin/device. Supabase currently has accounts/profiles only. Updated demo notice to explicitly explain local-only submissions. No records deleted, demo seeds removed, data mode switched, or existing submissions uploaded. Prioritize D1–D3 before further shared-data testing; D4 removes sample seeds from the real-data path, starts with real contributed/imported records only and preserves provenance. Apply migrations in the intended test Supabase project with server-side access controls, two-account cross-device tests and moderation/privacy prerequisites; do not simply set VITE_DATA_SOURCE=supabase before the backend is implemented. Old mock submissions require explicit, verified re-submission rather than automatic migration.
 
 ### D1. Shared Supabase data
 - [ ] Reuse the Supabase client and profiles foundation from B5A; extend for shared restroom data.

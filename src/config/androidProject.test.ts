@@ -24,13 +24,15 @@ describe('Generated Android project', () => {
   })
 
   it('syncs native dependencies with project-relative paths and Java 21', () => {
-    for (const name of ['android/capacitor', 'app/android', 'app-launcher/android', 'geolocation/android']) {
+    for (const name of ['android/capacitor', 'app/android', 'app-launcher/android', 'geolocation/android', 'network/android', 'preferences/android']) {
       expect(settings).toContain(`../node_modules/@capacitor/${name}`)
     }
     expect(settings).not.toContain('../../')
     expect(plugins).toContain("implementation project(':capacitor-app')")
     expect(plugins).toContain("implementation project(':capacitor-app-launcher')")
     expect(plugins).toContain("implementation project(':capacitor-geolocation')")
+    expect(plugins).toContain("implementation project(':capacitor-network')")
+    expect(plugins).toContain("implementation project(':capacitor-preferences')")
     expect(plugins).toContain('JavaVersion.VERSION_21')
   })
 
@@ -67,7 +69,7 @@ describe('Generated Android project', () => {
       'app/src/main/assets/capacitor.plugins.json', 'local.properties', '*.jks', '*.keystore', 'key.properties']) {
       expect(ignored.split(/\r?\n/)).toContain(pattern)
     }
-    expect(pkg.scripts['android:sync']).toBe('npm run build && npm run verify:pwa && cap sync android')
+    expect(pkg.scripts['android:sync']).toBe('npm run build:native && npm run verify:native && cap sync android')
     expect(pkg.scripts['android:open']).toBe('cap open android')
   })
 })

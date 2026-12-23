@@ -17,6 +17,8 @@ import AppUpdatePrompt from '@/components/AppUpdatePrompt.vue'
 import { usePWA } from '@/composables/usePWA'
 import { useAndroidBack } from '@/composables/useAndroidBack'
 import { useAndroidKeyboard } from '@/composables/useAndroidKeyboard'
+import { useNativeNetwork } from '@/composables/useNativeNetwork'
+import { nativeConnected, isDeviceOnline } from '@/services/connectivity'
 import { useNativeApp } from '@/composables/useNativeApp'
 import { hasUpdateBlockers } from '@/composables/useUpdateGuard'
 import { isAuthPreviewRoute } from '@/config/authRoutes'
@@ -41,8 +43,9 @@ useAndroidKeyboard()
  // Invalidate cached pages only when an existing account loses access or changes.
 const outletKey = ref(0)
 const canUseLocation = () => auth.canAccessCore() && !isAuthPreviewRoute(route.path)
+const { refresh: refreshNetwork } = useNativeNetwork(() => { void auth.reconnectSession() })
 const { isForeground } = useNativeApp({
-  reconcileSession: () => auth.reconcileSession(),
+  reconcileSession: async () => { await refreshNetwork(); await auth.reconcileSession() },
   canUseLocation,
   refreshLocation: () => location.refresh(false),
 })
@@ -56,7 +59,7 @@ const { showPrompt, applying, reloadRequired, error: updateError, later, updateN
   sessionChecking: auth.sessionChecking, hasBlockers: hasUpdateBlockers.value,
   pendingMutations: Math.max(pendingMutations.value, queryClient.isMutating()),
 }))
-function onOnline() { void auth.reconnectSession() }
+function onOnline() { if (nativeConnected.value === null) void auth.reconnectSession() }
 function onStorage(event: StorageEvent) {
   if (event.key === 'taevago.recovery.pending' || event.key?.startsWith('taevago.deleted.') || event.key === null) void auth.reconcileSession()
 }
@@ -82,7 +85,7 @@ watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed
 // Start loading the name as soon as an eligible session exists, without
 // delaying Explore. Run after the account-change cache cleanup above.
 watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id]) => {
-  if (allowed && id && navigator.onLine !== false) void queryClient.prefetchQuery(accountProfileQuery(id))
+  if (allowed && id && isDeviceOnline()) void queryClient.prefetchQuery(accountProfileQuery(id))
 }, { immediate: true })
 watch(() => route.path, () => { if (canEnsureLocation()) void location.ensure() })
 onUnmounted(() => {

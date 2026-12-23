@@ -27,6 +27,8 @@ import './theme/phone-frame.css'
 // Desktop phone preview is a development-only feature.
 const frameMode = new URLSearchParams(window.location.search).get('frame')
 const isNative = Capacitor.isNativePlatform()
+// Native builds have no web app manifest; guard against any install event too.
+if (isNative) window.addEventListener('beforeinstallprompt', event => event.preventDefault())
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches
 const showPhoneFrame = appEnvironment.allowDevTools && !isNative && !isStandalone && frameMode !== 'off'
 

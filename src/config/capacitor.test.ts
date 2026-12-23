@@ -10,7 +10,7 @@ describe('Capacitor Android preparation', () => {
   it('preserves the Taevago identity and bundles the local production web files', () => {
     expect(config.appId).toBe('ph.taevago.app')
     expect(config.appName).toBe('Taevago')
-    expect(config.webDir).toBe('dist')
+    expect(config.webDir).toBe('dist-native')
     expect(config.server?.url).toBeUndefined()
     expect(config.server?.cleartext).not.toBe(true)
   })
@@ -29,7 +29,7 @@ describe('Capacitor Android preparation', () => {
   })
 
   it('keeps existing native plugins on the same major as the runtime', () => {
-    for (const name of ['@capacitor/app', '@capacitor/app-launcher', '@capacitor/geolocation']) {
+    for (const name of ['@capacitor/app', '@capacitor/app-launcher', '@capacitor/geolocation', '@capacitor/network', '@capacitor/preferences']) {
       expect(manifest.dependencies[name]).toMatch(/^8\.\d+\.\d+$/)
       expect(version(name)).toBe(manifest.dependencies[name])
     }

@@ -21,7 +21,7 @@ the dev server, run `npm ci`, then restart it. If Vite reports
 `npm ls @capacitor/app-launcher` should report 6.0.4. Reinstall from the current
 branch's lockfile rather than removing the import or upgrading Capacitor.
 
-Native shells (later): `npx cap add ios` / `npx cap add android`, then `npm run build && npx cap sync`.
+Android shell is checked in: run `npm ci`, `npm run android:sync`, then `npm run android:open`. This creates and verifies `dist-native/` without a web manifest or service worker. Web/PWA builds still use `npm run build && npm run verify:pwa` and `dist/`. Both builds use production-mode environment settings. Do not run cap add android again.
 Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location permission before testing real GPS.
 
 ## What is in it

@@ -1,10 +1,11 @@
+import { isDeviceOnline } from '@/services/connectivity'
 import { getSupabaseClient } from './supabase'
 import { assertRepositoryOwner, requireRepositoryAccess } from '@/repositories/access'
 
 export type AccountProfile = { id: string; displayName: string }
 
 export async function readAccountProfile(owner: string): Promise<AccountProfile> {
-  if (navigator.onLine === false) throw new Error('Connect to the internet to load your profile.')
+  if (!isDeviceOnline()) throw new Error('Connect to the internet to load your profile.')
   if (requireRepositoryAccess() !== owner) throw new Error('Account unavailable')
   const { data, error } = await getSupabaseClient().from('profiles')
     .select('id, display_name').eq('id', owner).single()
@@ -20,7 +21,7 @@ export function validateDisplayName(value: string): string {
   return size < 1 || size > 80 ? 'Enter a display name between 1 and 80 characters.' : ''
 }
 export async function updateAccountDisplayName(owner: string, value: string): Promise<AccountProfile> {
-  if (navigator.onLine === false) throw new Error('Connect to the internet to update your profile.')
+  if (!isDeviceOnline()) throw new Error('Connect to the internet to update your profile.')
   if (validateDisplayName(value) || requireRepositoryAccess() !== owner) throw new Error('Invalid profile update')
   const { data, error } = await getSupabaseClient().from('profiles')
     .update({ display_name: value.trim() }).eq('id', owner).select('id, display_name').single()

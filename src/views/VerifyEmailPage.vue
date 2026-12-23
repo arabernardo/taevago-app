@@ -19,6 +19,7 @@
   </ion-page>
 </template>
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -43,7 +44,7 @@ async function resend() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
     error.value = 'Enter a valid email address.'; return
   }
-  if (navigator.onLine === false) { error.value = 'Connect to the internet to resend an email.'; return }
+  if (!isDeviceOnline()) { error.value = 'Connect to the internet to resend an email.'; return }
   const attempt = generation
   pending.value = true
   try {

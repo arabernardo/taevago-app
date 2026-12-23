@@ -59,6 +59,7 @@
   </ion-page>
 </template>
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { useNetwork } from '@/composables/useNetwork'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import { IonPage, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonToggle, onIonViewWillLeave } from '@ionic/vue'
@@ -101,7 +102,7 @@ async function confirmAction() {
   pending.value = true; actionError.value = ''
   try {
     if (action.value === 'delete') {
-      if (navigator.onLine === false) { actionError.value = 'Connect to the internet to delete your account.'; return }
+      if (!isDeviceOnline()) { actionError.value = 'Connect to the internet to delete your account.'; return }
       const result = await auth.deleteAccount(password.value, confirmation.value)
       showToast(result.localCleanupComplete ? 'Account deleted.' : 'Account deleted. Clear this browser’s site data to finish local cleanup.', 'medium')
     } else {
@@ -116,7 +117,7 @@ async function confirmAction() {
 
 useUpdateBlocker(() => !!action.value || pending.value)
 async function openEdit() {
-  if (pending.value || !auth.canAccessCore() || navigator.onLine === false) return
+  if (pending.value || !auth.canAccessCore() || !isDeviceOnline()) return
   clearAction(); action.value = 'edit'
   const owner = auth.user?.id
   if (!owner) return
@@ -133,7 +134,7 @@ async function saveName() {
   if (!owner) return
   actionError.value = validateDisplayName(name.value)
   if (actionError.value) return
-  if (navigator.onLine === false) { actionError.value = 'Connect to the internet to save your name.'; return }
+  if (!isDeviceOnline()) { actionError.value = 'Connect to the internet to save your name.'; return }
   pending.value = true
   try {
     const profile = await updateAccountDisplayName(owner, name.value)

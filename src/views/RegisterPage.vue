@@ -57,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { reactive, ref, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -101,7 +102,7 @@ async function submit() {
   failure.value = ''
   errors.value = validateRegistration(fields)
   if (Object.keys(errors.value).length) return
-  if (navigator.onLine === false) {
+  if (!isDeviceOnline()) {
     failure.value = 'You are offline. Connect to the internet to create an account.'
     return
   }

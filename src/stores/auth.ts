@@ -1,3 +1,4 @@
+import { isDeviceOnline } from '@/services/connectivity'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { Session } from '@supabase/supabase-js'
@@ -9,7 +10,7 @@ import { clearGoogleAttempt, rememberGoogleAttempt, takeGoogleAttempt } from '@/
 import { eligibleSession } from '@/config/authAccess'
 import type { AuthStatus, RegistrationInput } from '@/types/auth'
 
-function isOnline() { return navigator.onLine !== false }
+function isOnline() { return isDeviceOnline() }
 
 export const useAuthStore = defineStore('auth', () => {
   const status = ref<AuthStatus>('idle')
@@ -59,7 +60,7 @@ export const useAuthStore = defineStore('auth', () => {
   function reconcileSession(force = false, refresh = false): Promise<void> {
     clock.value = Date.now()
     if (session.value && hasRecoveryMarker()) recoveryPending.value = true
-    if (disposed || busy.value || !unsubscribe || initialization || recoveryPending.value || navigator.onLine === false) return Promise.resolve()
+    if (disposed || busy.value || !unsubscribe || initialization || recoveryPending.value || !isDeviceOnline()) return Promise.resolve()
     if (reconciliation) return reconciliation
     if (!force && clock.value - lastCheck < 30_000) return Promise.resolve()
     lastCheck = clock.value
@@ -86,13 +87,13 @@ export const useAuthStore = defineStore('auth', () => {
   // A reconnect may arrive during an auth action or ordinary SDK check.
   // Wait for it instead of dropping the reconnect event or overlapping SDK calls.
   function reconnectSession(): Promise<void> {
-    if (disposed || navigator.onLine === false) return Promise.resolve()
+    if (disposed || !isDeviceOnline()) return Promise.resolve()
     if (busy.value) { reconnectPending = true; return Promise.resolve() }
     if (reconnecting) return reconnecting
     reconnecting = Promise.resolve().then(async () => {
       await initialize()
       await reconciliation
-      if (disposed || navigator.onLine === false) return
+      if (disposed || !isDeviceOnline()) return
       if (busy.value) { reconnectPending = true; return }
       await reconcileSession(true, true)
     }).finally(() => { reconnecting = undefined })
@@ -158,7 +159,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function run<T>(operation: () => Promise<T>, message: string, onlineRequired = true): Promise<T> {
     if (disposed || busy.value) throw new Error('Authentication is unavailable or busy.')
-    if (onlineRequired && navigator.onLine === false) {
+    if (onlineRequired && !isDeviceOnline()) {
       error.value = 'You are offline. Connect to the internet to continue.'
       throw new Error(error.value)
     }
@@ -196,7 +197,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function startGoogleSignIn(destination: unknown) {
     return run(async () => {
-      if (session.value || recoveryPending.value || navigator.onLine === false) throw new Error('Google sign-in unavailable')
+      if (session.value || recoveryPending.value || !isDeviceOnline()) throw new Error('Google sign-in unavailable')
       rememberGoogleAttempt(destination)
       try { return await authService.googleSignIn() }
       catch (cause) { clearGoogleAttempt(); throw cause }
@@ -207,7 +208,7 @@ export const useAuthStore = defineStore('auth', () => {
     return run(async () => {
       progress('Checking sign-in request…')
       const destination = takeGoogleAttempt()
-      if (!destination || !code || session.value || recoveryPending.value || navigator.onLine === false) throw new Error('Google sign-in unavailable')
+      if (!destination || !code || session.value || recoveryPending.value || !isDeviceOnline()) throw new Error('Google sign-in unavailable')
       const started = revision
       progress('Exchanging code and saving session…')
       const result = await authService.exchangeConfirmationCode(code)
@@ -314,7 +315,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function deleteAccount(password: string, confirmation: string) {
-    if (confirmation !== 'DELETE' || !password || !canAccessCore() || navigator.onLine === false) throw new Error('Deletion unavailable')
+    if (confirmation !== 'DELETE' || !password || !canAccessCore() || !isDeviceOnline()) throw new Error('Deletion unavailable')
     const owner = session.value!.user.id
     accountManaging.value = true
     try {

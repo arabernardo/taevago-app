@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import DemoNotice from '@/components/DemoNotice.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import {
@@ -181,7 +182,7 @@ const { confirmed, draft, editing, pin, pinIssue, draftIssue, pinDistance, draft
   computed(() => settings.bypassProximity),
 )
 function confirmMapPin() {
-  if (pickerMap.value?.canPick && navigator.onLine !== false) confirm()
+  if (pickerMap.value?.canPick && isDeviceOnline()) confirm()
 }
 onIonViewWillEnter(() => loc.refresh(false))
 onIonViewWillLeave(cancel)

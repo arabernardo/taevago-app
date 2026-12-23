@@ -102,6 +102,7 @@ import FilterSheet from '@/components/FilterSheet.vue'
 import MapView from '@/components/MapView.vue'
 import PlaceCard from '@/components/PlaceCard.vue'
 import { useNearbyPlaces } from '@/composables/queries'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useNetwork } from '@/composables/useNetwork'
 import { formatDistance } from '@/services/geo'
 import { useFiltersStore } from '@/stores/filters'
@@ -122,7 +123,12 @@ const { data: places, isLoading, isError, refetch } = useNearbyPlaces()
 // Prefer the usable local list on an offline cold start. Do not force a
 // view change or discard the user's map selection on later network changes.
 const { offline } = useNetwork()
-const view = ref<'map' | 'list'>(offline.value ? 'list' : 'map')
+const offlineAtStart = offline.value
+const view = usePersistedRef<'map' | 'list'>(
+  'taevago.exploreView', offlineAtStart ? 'list' : 'map',
+  (value): value is 'map' | 'list' => value === 'map' || value === 'list',
+  value => offlineAtStart ? 'list' : value,
+)
 const mapView = ref<InstanceType<typeof MapView> | null>(null)
 onIonViewDidEnter(() => mapView.value?.resize())
 const filterOpen = ref(false)

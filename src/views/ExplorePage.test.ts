@@ -28,12 +28,13 @@ let app: App
 let root: HTMLElement
 function button(label: string) { return [...root.querySelectorAll('button')].find(el => el.textContent?.trim() === label)! }
 beforeEach(() => {
+  localStorage.removeItem('taevago.exploreView')
   places.value = []
   filters.reset.mockClear()
   root = document.createElement('div'); document.body.append(root)
   app = createApp(ExplorePage); app.mount(root)
 })
-afterEach(() => { app.unmount(); root.remove() })
+afterEach(() => { app.unmount(); root.remove(); localStorage.removeItem('taevago.exploreView') })
 describe('Explore empty results', () => {
   it('keeps the empty notice and actions inside the expanding map layout', async () => {
     expect(root.querySelector('.map-layout > .test-map')).not.toBeNull()

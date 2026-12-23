@@ -6,7 +6,7 @@ import { mockConfig } from '@/repositories/mock/config'
 
 function useDevFlag(key: string) {
   // Do not even read old development preferences in a demo/release.
-  const stored = appEnvironment.allowDevTools ? usePersistedRef(key, true) : ref(false)
+  const stored = appEnvironment.allowDevTools ? usePersistedRef(key, true, (value): value is boolean => typeof value === 'boolean') : ref(false)
   return computed({
     get: () => appEnvironment.allowDevTools && stored.value === true,
     set: (value: boolean) => {

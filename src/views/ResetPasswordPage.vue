@@ -24,6 +24,7 @@
   </main></ion-content></ion-page>
 </template>
 <script setup lang="ts">
+import { isDeviceOnline } from '@/services/connectivity'
 import { IonPage, IonContent, onIonViewWillLeave } from '@ionic/vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
@@ -49,7 +50,7 @@ onMounted(async () => {
   try {
     await router.replace({ path: '/reset-password', query: {}, hash: '' })
     await auth.initialize()
-    if (!code || navigator.onLine === false) throw new Error('Invalid link')
+    if (!code || !isDeviceOnline()) throw new Error('Invalid link')
     await auth.beginPasswordRecovery(code)
     if (generation === attempt) state.value = 'ready'
   } catch { if (generation === attempt) state.value = 'error' }
@@ -58,7 +59,7 @@ async function submit() {
   if (pending.value || auth.busy || !auth.recoveryReady) return
   error.value = validateNewPassword(password.value, confirmation.value)
   if (error.value) return
-  if (navigator.onLine === false) { error.value = 'Connect to the internet to update your password.'; return }
+  if (!isDeviceOnline()) { error.value = 'Connect to the internet to update your password.'; return }
   const attempt = generation
   pending.value = true
   try {
