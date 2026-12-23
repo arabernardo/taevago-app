@@ -11,7 +11,7 @@
 </template>
 <script setup lang="ts">
 import { IonPage, IonContent } from '@ionic/vue'
-import { onMounted, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { readConfirmationCode } from '@/config/verification'
@@ -19,14 +19,22 @@ import { clearGoogleAttempt } from '@/config/googleAuth'
 const auth = useAuthStore()
 const router = useRouter()
 const loading = ref(true)
+let active = true
+let timer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => { active = false; clearTimeout(timer) })
 onMounted(async () => {
   const code = readConfirmationCode(new URL(window.location.href))
+  timer = setTimeout(() => { if (active) loading.value = false }, 30_000)
   try {
-    await router.replace({ path: '/auth/google-callback', query: {}, hash: '' })
+    // Scrub the code without initiating a second Ionic navigation to this page.
+    window.history.replaceState(window.history.state, '', '/auth/google-callback')
     const destination = await auth.completeGoogleSignIn(code)
+    if (!active) return
     if (!auth.canAccessCore()) throw new Error('Session unavailable')
     await router.replace(destination)
-  } catch { clearGoogleAttempt(); loading.value = false }
+    if (active && router.currentRoute.value.path === '/auth/google-callback') loading.value = false
+  } catch { clearGoogleAttempt(); if (active) loading.value = false }
+  finally { clearTimeout(timer) }
 })
 </script>
 <style scoped>

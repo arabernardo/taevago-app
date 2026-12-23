@@ -10,7 +10,7 @@
 
 <script setup lang="ts">
 import { IonApp, IonRouterOutlet } from '@ionic/vue'
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsMutating, useQueryClient } from '@tanstack/vue-query'
 import AppUpdatePrompt from '@/components/AppUpdatePrompt.vue'
@@ -30,7 +30,9 @@ const filters = useFiltersStore()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const outletKey = computed(() => auth.coreAllowed ? auth.user?.id ?? 'guest' : 'guest')
+// Keep public callbacks mounted when a new session becomes eligible.
+ // Invalidate cached pages only when an existing account loses access or changes.
+const outletKey = ref(0)
 const canUseLocation = () => auth.canAccessCore() && !isAuthPreviewRoute(route.path)
 const queryClient = useQueryClient()
 const pendingMutations = useIsMutating()
@@ -63,6 +65,7 @@ onMounted(() => {
   window.addEventListener('storage', onStorage)
 })
 watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed, oldId]) => {
+  if (oldId && ((wasAllowed && !allowed) || id !== oldId)) outletKey.value++
   if ((wasAllowed && !allowed) || id !== oldId) {
     clearMockMemory()
     filters.reset()
