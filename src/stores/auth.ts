@@ -171,12 +171,15 @@ export const useAuthStore = defineStore('auth', () => {
     }, 'Could not start Google sign-in. Try again.')
   }
 
-  function completeGoogleSignIn(code: string | null) {
+  function completeGoogleSignIn(code: string | null, progress: (step: string) => void = () => {}) {
     return run(async () => {
+      progress('Checking sign-in request…')
       const destination = takeGoogleAttempt()
       if (!destination || !code || session.value || recoveryPending.value || navigator.onLine === false) throw new Error('Google sign-in unavailable')
       const started = revision
+      progress('Exchanging code and saving session…')
       const result = await authService.exchangeConfirmationCode(code)
+      progress('Validating authenticated session…')
       if (!disposed && revision === started) applySession(result)
       const current = readSession()
       if (!result || !current || current.user.id !== result.user.id ||
