@@ -36,23 +36,24 @@ not automatically uploaded and no local data will be deleted by this migration.
    `migrations/20261223000100_shared_restrooms.sql`. Run once. This transaction
    intentionally fails on existing conflicting objects; investigate rather than
    dropping or overwriting existing data. It adds five empty tables.
-3. Locally, `npm run verify:shared-migration` checks migration text and write-grant gates; it does not execute SQL. In a separate SQL Editor query, run the entire
+3. Apply `migrations/20261223000200_fix_create_place_coordinates.sql` in a new SQL Editor query. This replaces only the Add CR database function, resolves PostgreSQL 42702 (ambiguous lat/lng), and keeps writes disabled. If the first migration was already applied, run only this correction. If a previous security test failed inside its transaction, roll it back before applying the correction.
+4. Locally, `npm run verify:shared-migration` checks migration text and write-grant gates; it does not execute SQL. In a separate SQL Editor query, run the entire
    `tests/shared_restrooms_security.sql`. The script uses synthetic verified
    and unverified accounts and owner-only fixture writes. It rolls everything
    back; expected result: **D1 shared-restroom security checks passed; fixtures
    rolled back**. If it fails, roll back before retrying. Do not run against a
    production database. The SQL test is not a real Auth/Data API test.
-4. Check Tables: places, reviews, feature_votes, confirmations and reports have
+5. Check Tables: places, reviews, feature_votes, confirmations and reports have
    RLS enabled. No public/anonymous/authenticated direct table grants, and no
    client write RPC execute grants. Existing profiles remain private.
-5. Optional local read-only preview: add `VITE_APP_MODE=development` and
+6. Optional local read-only preview: add `VITE_APP_MODE=development` and
    `VITE_DATA_SOURCE=supabase` to ignored `.env.development.local` (use the
    matching test project URL and publishable key). Restart `npm run dev`.
    Shared preview has no demo seed, no mock GPS/proximity bypass, and no
    offline write fallback. Verify the shared-preview notice and empty Explore
    results when no real records exist. Restore mock settings afterward if
    desired. Use the same verified-account login as before.
-6. D2/D3 will finish contribution security, grant only reviewed write endpoints,
+7. D2/D3 will finish contribution security, grant only reviewed write endpoints,
    and verify two real accounts can create/read shared records before hosting
    changes. Do not grant execute manually or use the service-role key in the app.
 

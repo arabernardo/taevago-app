@@ -15,6 +15,13 @@ begin
   if result->>'status' <> 'pending' or (result->>'ratingCount')::int <> 0 or result->>'createdBy' <> auth.uid()::text then raise exception 'Untrusted fields accepted'; end if;
   perform set_config('taevago_test.place_id',result->>'id',true);
   if (public.taevago_me()->'contributions'->>'places')::int <> 1 then raise exception 'Creator stats incorrect'; end if;
+  -- Exercise the non-overridden duplicate predicate (the original ambiguous
+  -- lat/lng references failed during SQL compilation even with an override).
+  begin
+    perform public.taevago_create_place('{"name":"D1 duplicate CR","type":"public","access":"free","location":{"lat":0.1234,"lng":0.1234},"features":[],"notDuplicate":false}',0.1234,0.1234);
+    raise exception 'Duplicate place accepted';
+  exception when raise_exception then if sqlerrm <> 'DUPLICATE' then raise; end if; end;
+  if (public.taevago_me()->'contributions'->>'places')::int <> 1 then raise exception 'Duplicate changed creator stats'; end if;
 end $$;
 set local role anon;
 do $$
