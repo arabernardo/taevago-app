@@ -120,13 +120,13 @@ const accessText = computed(() =>
   current.value?.access === 'paid' && current.value.pricePhp ? `Paid ₱${current.value.pricePhp}` : current.value ? ACCESS_LABEL[current.value.access] : '',
 )
 
-async function refreshCandidates() {
+async function refreshCandidates(interactive = true) {
   chosenId.value = null
   actionNotice.value = ''
-  await loc.refresh()
+  await loc.refresh(interactive)
   if (!loc.emergencyIssue) await refetch()
 }
-onIonViewWillEnter(refreshCandidates)
+onIonViewWillEnter(() => refreshCandidates(false))
 
 function showNext() {
   const next = ranked.value[index.value + 1]

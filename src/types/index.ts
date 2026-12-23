@@ -25,6 +25,8 @@ export interface LocationFix {
   accuracyM: number
   timestamp: number
   isMock: boolean
+  /** Explicit Android approximate-only permission, independent of reported accuracy. */
+  isApproximate?: boolean
 }
 
 /** Philippine-local schedule. A missing day or null hours is unknown, not 24/7. */

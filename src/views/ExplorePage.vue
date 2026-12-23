@@ -32,7 +32,7 @@
       <div v-if="loc.error" class="empty-state">
         <span class="big">📍</span>
         <p>{{ loc.error }}</p>
-        <ion-button @click="loc.refresh()">Try again</ion-button>
+        <ion-button @click="loc.refresh()">{{ loc.permissionNeeded ? 'Allow location access' : 'Try again' }}</ion-button>
       </div>
 
       <div v-else-if="!loc.position || (isLoading && !places)" class="empty-state">

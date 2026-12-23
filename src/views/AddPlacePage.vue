@@ -182,7 +182,7 @@ const { confirmed, draft, editing, pin, pinIssue, draftIssue, pinDistance, draft
 function confirmMapPin() {
   if (pickerMap.value?.canPick && navigator.onLine !== false) confirm()
 }
-onIonViewWillEnter(() => loc.refresh())
+onIonViewWillEnter(() => loc.refresh(false))
 onIonViewWillLeave(cancel)
 const qc = useQueryClient()
 const router = useIonRouter()

@@ -36,7 +36,11 @@ describe('Generated Android project', () => {
   it('retains the internet permission and disables conventional Android app backup', () => {
     expect(manifest).toContain('android.permission.INTERNET')
     expect(manifest).toContain('android:allowBackup="false"')
+    expect(manifest).toContain('android.permission.ACCESS_COARSE_LOCATION')
+    expect(manifest).toContain('android.permission.ACCESS_FINE_LOCATION')
+    expect(manifest).toContain('android.hardware.location.gps" android:required="false"')
     expect(manifest).not.toContain('android.permission.ACCESS_BACKGROUND_LOCATION')
+    expect(manifest).not.toContain('android.permission.FOREGROUND_SERVICE_LOCATION')
     expect(read('android/app/src/main/java/ph/taevago/app/MainActivity.java')).toContain('extends BridgeActivity')
   })
 

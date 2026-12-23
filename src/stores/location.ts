@@ -14,6 +14,7 @@ export const useLocationStore = defineStore('location', () => {
   const loading = ref(false)
   const failure = shallowRef<LocationError | null>(null)
   const error = computed(() => failure.value?.message ?? null)
+  const permissionNeeded = computed(() => failure.value?.code === 'permission-required')
   const now = ref(Date.now())
   // Shared minute tick for schedules; no additional device location request.
   const clockMinute = computed(() => Math.floor(now.value / 60_000) * 60_000)
@@ -45,7 +46,7 @@ export const useLocationStore = defineStore('location', () => {
     loading.value = false
   }
 
-  function refresh(): Promise<void> {
+  function refresh(interactive = true): Promise<void> {
     if (pending) return pending
     const request = ++generation
     const useMock = settings.useMockLocation
@@ -55,7 +56,7 @@ export const useLocationStore = defineStore('location', () => {
 
     pending = (async () => {
       try {
-        const sample = await getCurrentPosition(useMock)
+        const sample = await getCurrentPosition(useMock, interactive, () => request === generation)
         if (request === generation) fix.value = sample
       } catch (e) {
         if (request === generation) {
@@ -75,7 +76,7 @@ export const useLocationStore = defineStore('location', () => {
 
   function ensure(): Promise<void> {
     if (pending) return pending
-    if (issue(EMERGENCY_MAX_ACCURACY_M, Date.now())) return refresh()
+    if (issue(EMERGENCY_MAX_ACCURACY_M, Date.now())) return refresh(false)
     return Promise.resolve()
   }
 
@@ -100,6 +101,6 @@ export const useLocationStore = defineStore('location', () => {
     void refresh()
   }, { flush: 'sync' })
 
-  return { fix, position, loading, error, contributionIssue, emergencyIssue, clockMinute, refresh, ensure, clear,
+  return { fix, position, loading, error, permissionNeeded, contributionIssue, emergencyIssue, clockMinute, refresh, ensure, clear,
     requireContributionPosition, requireEmergencyPosition }
 })

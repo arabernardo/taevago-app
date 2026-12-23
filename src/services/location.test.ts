@@ -8,8 +8,14 @@ import { useLocationStore } from '@/stores/location'
 import { useSettingsStore } from '@/stores/settings'
 import { errorMessage } from './errors'
 
-const gps = vi.hoisted(() => vi.fn())
-vi.mock('@capacitor/geolocation', () => ({ Geolocation: { getCurrentPosition: gps } }))
+const { gps, native, platform, checkPermissions, requestPermissions } = vi.hoisted(() => ({
+  gps: vi.fn(), native: vi.fn(), platform: vi.fn(), checkPermissions: vi.fn(), requestPermissions: vi.fn(),
+}))
+vi.mock('@capacitor/core', async importOriginal => ({
+  ...await importOriginal<typeof import('@capacitor/core')>(),
+  Capacitor: { isNativePlatform: native, getPlatform: platform },
+}))
+vi.mock('@capacitor/geolocation', () => ({ Geolocation: { getCurrentPosition: gps, checkPermissions, requestPermissions } }))
 
 const realPosition = { lat: 14.61, lng: 121.01 }
 function sample(accuracy = 12, timestamp = Date.now()) {
@@ -28,6 +34,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-18T00:00:00Z'))
   localStorage.clear()
   gps.mockReset()
+  native.mockReset().mockReturnValue(false)
+  platform.mockReset().mockReturnValue('web')
+  checkPermissions.mockReset()
+  requestPermissions.mockReset()
   gps.mockImplementation(async () => sample())
   pinia = createPinia()
   setActivePinia(pinia)
@@ -46,6 +56,8 @@ describe('GPS service', () => {
       position: realPosition, accuracyM: 19, timestamp, isMock: false,
     })
     expect(gps).toHaveBeenCalledWith({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 })
+    expect(checkPermissions).not.toHaveBeenCalled()
+    expect(requestPermissions).not.toHaveBeenCalled()
   })
 
   it('labels development mock GPS and generates a fresh mock timestamp', async () => {
@@ -59,6 +71,16 @@ describe('GPS service', () => {
 
   it.each([
     [{ code: 1 }, 'denied'],
+    [{ code: 'OS-PLUG-GLOC-0003' }, 'denied'],
+    [{ code: 'OS-PLUG-GLOC-0007' }, 'disabled'],
+    [{ code: 'OS-PLUG-GLOC-0009' }, 'disabled'],
+    [{ code: 'OS-PLUG-GLOC-0010', message: 'Could not obtain location in time' }, 'timeout'],
+    [{ code: 'OS-PLUG-GLOC-0011', message: 'Invalid timeout' }, 'unavailable'],
+    [{ code: 'OS-PLUG-GLOC-0014' }, 'unavailable'],
+    [{ code: 'OS-PLUG-GLOC-0015' }, 'unavailable'],
+    [{ code: 'OS-PLUG-GLOC-0016' }, 'unavailable'],
+    [{ code: 'OS-PLUG-GLOC-0017' }, 'disabled'],
+    [{ code: 'OS-PLUG-GLOC-0018' }, 'unavailable'],
     [{ message: 'Location permission was denied' }, 'denied'],
     [{ message: 'location disabled' }, 'disabled'],
     [{ message: 'Location services are not enabled' }, 'disabled'],
@@ -216,5 +238,107 @@ describe('location store and contribution guards', () => {
     request.resolve(sample(9))
     await Promise.resolve()
     expect(loc.fix).toBe(current)
+  })
+})
+
+
+describe('Android permission flow', () => {
+  beforeEach(() => {
+    native.mockReturnValue(true)
+    platform.mockReturnValue('android')
+    checkPermissions.mockResolvedValue({ location: 'granted', coarseLocation: 'granted' })
+  })
+
+  it('uses existing precise permission without requesting another dialog', async () => {
+    await expect(getCurrentPosition(false, false)).resolves.toMatchObject({ isMock: false, accuracyM: 12 })
+    expect(gps).toHaveBeenCalledWith({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 })
+    expect(requestPermissions).not.toHaveBeenCalled()
+  })
+
+  it('does not re-request precise permission when approximate access is already granted', async () => {
+    checkPermissions.mockResolvedValue({ location: 'prompt-with-rationale', coarseLocation: 'granted' })
+    const fix = await getCurrentPosition(false)
+    expect(fix).toMatchObject({ isApproximate: true, accuracyM: 12 })
+    expect(requestPermissions).not.toHaveBeenCalled()
+    expect(gps).toHaveBeenCalledWith({ enableHighAccuracy: false, timeout: 10_000, maximumAge: 0 })
+    expect(locationIssue(fix, CONTRIBUTION_MAX_ACCURACY_M)?.code).toBe('inaccurate')
+    expect(locationIssue(fix, EMERGENCY_MAX_ACCURACY_M)?.code).toBe('inaccurate')
+  })
+
+  it('offers explicit permission on automatic startup without opening the system dialog', async () => {
+    checkPermissions.mockResolvedValue({ location: 'prompt', coarseLocation: 'prompt' })
+    useSettingsStore().useMockLocation = false
+    const loc = useLocationStore()
+    await loc.ensure()
+    expect(loc.permissionNeeded).toBe(true)
+    expect(requestPermissions).not.toHaveBeenCalled()
+    expect(gps).not.toHaveBeenCalled()
+    requestPermissions.mockResolvedValue({ location: 'granted', coarseLocation: 'granted' })
+    await loc.refresh()
+    expect(requestPermissions).toHaveBeenCalledWith({ permissions: ['location'] })
+    expect(loc.permissionNeeded).toBe(false)
+    expect(loc.position).toEqual(realPosition)
+  })
+
+  it('allows time to answer the OS prompt before starting the GPS timeout', async () => {
+    checkPermissions.mockResolvedValue({ location: 'prompt', coarseLocation: 'prompt' })
+    let grant!: (value: { location: string; coarseLocation: string }) => void
+    requestPermissions.mockImplementation(() => new Promise(resolve => { grant = resolve }))
+    const result = getCurrentPosition(false)
+    await vi.advanceTimersByTimeAsync(LOCATION_TIMEOUT_MS * 2)
+    expect(gps).not.toHaveBeenCalled()
+    grant({ location: 'prompt-with-rationale', coarseLocation: 'granted' })
+    await expect(result).resolves.toMatchObject({ isApproximate: true })
+    expect(gps).toHaveBeenCalledOnce()
+  })
+
+  it('requires a fresh fix after denial and avoids requesting permanent denial again', async () => {
+    checkPermissions.mockResolvedValue({ location: 'denied', coarseLocation: 'denied' })
+    await expect(getCurrentPosition(false)).rejects.toMatchObject({ code: 'denied' })
+    expect(requestPermissions).not.toHaveBeenCalled()
+    expect(gps).not.toHaveBeenCalled()
+  })
+
+  it('handles denial of the permission prompt without retrieving GPS', async () => {
+    checkPermissions.mockResolvedValue({ location: 'prompt', coarseLocation: 'prompt' })
+    requestPermissions.mockResolvedValue({ location: 'prompt-with-rationale', coarseLocation: 'prompt-with-rationale' })
+    await expect(getCurrentPosition(false)).rejects.toMatchObject({ code: 'denied' })
+    expect(gps).not.toHaveBeenCalled()
+  })
+
+  it('handles disabled device location during permission check', async () => {
+    checkPermissions.mockRejectedValue({ code: 'OS-PLUG-GLOC-0007' })
+    await expect(getCurrentPosition(false)).rejects.toMatchObject({ code: 'disabled' })
+    expect(requestPermissions).not.toHaveBeenCalled()
+    expect(gps).not.toHaveBeenCalled()
+  })
+
+  it('does not open a permission prompt after the requesting account or store is cleared', async () => {
+    let resolve!: (value: { location: string; coarseLocation: string }) => void
+    checkPermissions.mockImplementation(() => new Promise(yes => { resolve = yes }))
+    useSettingsStore().useMockLocation = false
+    const loc = useLocationStore()
+    const pending = loc.refresh()
+    loc.clear()
+    resolve({ location: 'prompt', coarseLocation: 'prompt' })
+    await pending
+    expect(requestPermissions).not.toHaveBeenCalled()
+    expect(gps).not.toHaveBeenCalled()
+    expect(loc.position).toBeNull()
+  })
+
+  it('retains approximate coordinates for Explore but rejects protected location actions', async () => {
+    checkPermissions.mockResolvedValue({ location: 'denied', coarseLocation: 'granted' })
+    useSettingsStore().useMockLocation = false
+    const loc = useLocationStore()
+    await loc.refresh()
+    expect(loc.position).toEqual(realPosition)
+    expect(loc.emergencyIssue).toContain('Approximate location')
+    expect(() => loc.requireEmergencyPosition()).toThrow(/Approximate/)
+    expect(() => loc.requireContributionPosition()).toThrow(/Approximate/)
+    checkPermissions.mockResolvedValue({ location: 'granted', coarseLocation: 'granted' })
+    await loc.refresh(false)
+    expect(loc.requireEmergencyPosition()).toEqual(realPosition)
+    expect(loc.requireContributionPosition()).toEqual(realPosition)
   })
 })

@@ -490,7 +490,8 @@ Pull the current feature branch and run npm ci before C3. Use npm run preview fo
 - [x] Remove blanket android ignore from root .gitignore; use native ignore rules for generated web assets and plugin copies, local SDK/IDE files, Gradle outputs, signing keys/properties and APK/AAB files. Disable conventional Android app backup in the manifest as an initial account-data precaution; secure native session storage and backup/transfer behavior still require C5 review.
 - [x] Add local-only npm scripts android:sync (build, verify PWA, sync) and android:open (open Android Studio). Generated native dependency paths are project-relative, not tied to the development workspace.
 - [x] Automated source checks, TypeScript, 410 tests (4 new Android project checks), production demo build using synthetic public configuration, PWA artifact verification, and native sync completed; 66 copied web files matched the production build byte-for-byte. No generated web bundle, environment, SDK paths or credentials committed; no Vercel deployment.
-- [ ] Android Studio opening, SDK/Gradle compilation, APK and emulator/device launch remain unverified (Android SDK not installed in the automation workspace). Perform during the consolidated native acceptance. C4 foreground location permissions, C5 native auth/lifecycle, and C6 custom native icons/splash remain pending. The generated native artwork is placeholder-only.
+- [x] Owner local Android Studio smoke build: initial :capacitor-geolocation:compileDebugKotlin / Tag mismatch issue reported, then owner confirmed it was resolved (2026-12-23) after troubleshooting. Exact root cause/recovery command not confirmed; no Gradle or dependency changes made.
+- [ ] Full APK and emulator/device acceptance remains pending (Android SDK not installed in the automation workspace). Perform during the consolidated native acceptance. C4 foreground location permissions, C5 native auth/lifecycle, and C6 custom native icons/splash remain pending. The generated native artwork is placeholder-only.
 
 After pulling the branch, install its pinned dependencies, ensure existing local demo Supabase public configuration is set, and use:
 
@@ -505,14 +506,19 @@ Android Studio should use its JDK 21 and have SDK Platform 36 installed. For eac
 Sync copies built web files and updates native dependencies. Android Studio builds and tests Android apps. Gradle compiles and packages Android projects.
 
 ### C4. Location permissions
-- [ ] Declare permissions in android/app/src/main/AndroidManifest.xml:
+- [x] Declare foreground-only coarse and fine location in android/app/src/main/AndroidManifest.xml; GPS hardware optional so unsupported devices can still install. Do not request background location or a foreground location service.
 ```xml
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-feature android:name="android.hardware.location.gps" android:required="false" />
 ```
-- [ ] Handle runtime permission behavior in src/services/location.ts and src/stores/location.ts.
+- [x] Android uses a native permission check before GPS. Automatic startup, page entry and resume do not prompt; Explore offers Allow location access, Add CR and Emergency allow explicit refresh. The location alias requests both permissions together; respect approximate-only grants without repeatedly requesting fine access. User may switch to Precise in Android app settings. Browser/PWA geolocation behavior unchanged.
+- [x] Distinguish Capacitor 8 native errors for denied/restricted permission, disabled location, timeout, Google Play services failure and missing manifest declarations. Keep GPS wait bounded at 15 seconds after permission is resolved (10-second plugin request). Do not time out while the user is answering the OS permission dialog. Ignore stale/cleared request results.
+- [x] Preserve approximate coordinates for Explore with an uncertainty warning; explicit approximate-only permission cannot authorize Emergency recommendations or proximity-restricted contributions, even if reported accuracy appears adequate. Keep the existing 60-second freshness and 50 m (contribution) / 150 m (Emergency) accuracy limits, release mock restrictions and no polling.
+- [x] TypeScript, 429 automated tests (19 new native permission/error cases plus manifest assertions), production demo build and PWA verification, Android sync passed. No new dependency or deployment.
+- [ ] Consolidated device acceptance: first launch sign in and tap Allow location access; test precise, approximate-only, denial then retry, permanent denial/settings, disabled GPS, timeout, switching to precise in settings and returning, app/account changes while requesting, Explore map/list usable with approximate warning, inaccurate/stale emergency and contribution blocked, web/PWA and native map regression. Native build/permission dialogs and real GPS remain unverified after this change.
 
-Coarse location is approximate; fine location is more precise. Do not request background location for the first release.
+Coarse location is approximate; fine location is more precise. See [Capacitor Geolocation](https://capacitorjs.com/docs/v8/apis/geolocation) and [Android runtime location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions/runtime).
 
 ### C5. Native behavior
 

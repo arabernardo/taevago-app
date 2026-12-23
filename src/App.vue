@@ -47,7 +47,7 @@ const { showPrompt, applying, reloadRequired, error: updateError, later, updateN
 }))
 async function resume() {
   await auth.reconcileSession()
-  if (canUseLocation()) void location.refresh()
+  if (canUseLocation()) void location.refresh(false)
 }
 function onVisibilityChange() {
   if (document.visibilityState === 'visible') void resume()
