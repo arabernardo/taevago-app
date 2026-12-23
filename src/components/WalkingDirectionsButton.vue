@@ -15,8 +15,12 @@
     </p>
     <div v-if="failed && url" class="directions-fallback" role="status">
       <p>Could not open Google Maps. Try again or copy the link into your browser.</p>
-      <input type="url" readonly :value="url" aria-label="Google Maps walking directions link"
+      <input ref="fallbackLink" type="url" readonly :value="url" aria-label="Google Maps walking directions link"
         @focus="selectLink" />
+      <ion-button type="button" fill="outline" size="small" :disabled="copying" @click="copyLink">
+        {{ copying ? 'Copying…' : 'Copy link' }}
+      </ion-button>
+      <p v-if="copyNotice" role="status">{{ copyNotice }}</p>
     </div>
   </div>
 </template>
@@ -40,10 +44,42 @@ const sample = appEnvironment.dataSource === 'mock'
 const url = computed(() => walkingDirectionsUrl(props.destination))
 const opening = ref(false)
 const failed = ref(false)
-watch(url, () => { failed.value = false })
+const fallbackLink = ref<HTMLInputElement | null>(null)
+const copying = ref(false)
+const copyNotice = ref('')
+let destinationRevision = 0
+watch(url, () => {
+  destinationRevision++
+  failed.value = false
+  copyNotice.value = ''
+}, { flush: 'sync' })
 
 function selectLink(event: FocusEvent) {
   ;(event.target as HTMLInputElement).select()
+}
+
+function canOpen() {
+  try { return !props.beforeOpen || props.beforeOpen() } catch { return false }
+}
+
+async function copyLink() {
+  if (!failed.value || !url.value || copying.value || !canOpen()) return
+  const link = url.value
+  const revision = destinationRevision
+  copying.value = true
+  copyNotice.value = ''
+  try {
+    await navigator.clipboard.writeText(link)
+    if (destinationRevision === revision && failed.value) copyNotice.value = 'Link copied.'
+  } catch {
+    if (destinationRevision === revision && failed.value) {
+      fallbackLink.value?.focus()
+      fallbackLink.value?.select()
+      copyNotice.value = 'Link selected. Use your device’s Copy command.'
+    }
+  } finally {
+    copying.value = false
+  }
 }
 
 async function open(event: MouseEvent) {
@@ -51,28 +87,25 @@ async function open(event: MouseEvent) {
     event.preventDefault()
     return
   }
-  if (props.beforeOpen) {
-    let allowed = false
-    try { allowed = props.beforeOpen() } catch { /* Fail closed. */ }
-    if (!allowed) {
-      event.preventDefault()
-      return
-    }
+  if (!canOpen()) {
+    event.preventDefault()
+    return
   }
 
   // The browser/PWA handles the anchor on the original user gesture. On
   // native, never navigate the Taevago WebView away from the app.
   if (!native) return
   event.preventDefault()
-  const attemptedUrl = url.value
+  const revision = destinationRevision
   const destination = { ...props.destination }
   opening.value = true
   failed.value = false
+  copyNotice.value = ''
   try {
     const opened = await openNativeWalkingDirections(destination)
-    if (url.value === attemptedUrl) failed.value = !opened
+    if (destinationRevision === revision) failed.value = !opened
   } catch {
-    if (url.value === attemptedUrl) failed.value = true
+    if (destinationRevision === revision) failed.value = true
   } finally {
     opening.value = false
   }

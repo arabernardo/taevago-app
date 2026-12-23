@@ -14,7 +14,8 @@ const { native, openUrl, loc, refetch, fixtures } = vi.hoisted(() => ({
     loading: false, clockMinute: 0, requireEmergencyPosition: vi.fn(), refresh: vi.fn(), ensure: vi.fn(),
   },
   refetch: vi.fn(),
-  fixtures: { places: [] as PlaceView[], detail: null as PlaceView | null },
+  fixtures: { places: [] as PlaceView[], detail: null as PlaceView | null,
+    origin: { lat: 14.5547, lng: 121.0244 } as { lat: number; lng: number } | null, fetching: false },
 }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: native } }))
 vi.mock('@capacitor/app-launcher', () => ({ AppLauncher: { openUrl } }))
@@ -31,13 +32,14 @@ vi.mock('@/components/RateModal.vue', () => ({ default: { render: () => null } }
 vi.mock('@/components/ReportModal.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/StarRating.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/composables/queries', async () => {
-  const { ref } = await import('vue')
+  const { ref, computed, reactive } = await import('vue')
+  const state = reactive(fixtures)
   return {
     usePlace: () => ({ data: ref(fixtures.detail), isLoading: ref(false), isError: ref(false) }),
     useReviews: () => ({ data: ref([]) }),
     useEmergencyCandidates: () => ({
-      data: ref({ origin: { lat: 14.5547, lng: 121.0244 }, places: fixtures.places }),
-      isLoading: ref(false), isFetching: ref(false), isError: ref(false), refetch,
+      data: computed(() => state.origin ? { origin: state.origin, places: state.places } : undefined),
+      isLoading: ref(false), isFetching: computed(() => state.fetching), isError: ref(false), refetch,
     }),
   }
 })
@@ -77,6 +79,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-18T01:00:00Z'))
   fixtures.places = [sample('first', 100, first), sample('second', 200, second)]
   fixtures.detail = sample('first', 100, first, null)
+  fixtures.origin = { lat: 14.5547, lng: 121.0244 }
+  fixtures.fetching = false
   reactive(loc).clockMinute = Date.now()
   root = document.createElement('div')
   document.body.append(root)
@@ -134,6 +138,61 @@ describe('Directions on both restroom screens', () => {
     expect(loc.requireEmergencyPosition).toHaveBeenCalledOnce()
     expect(loc.refresh).toHaveBeenCalledOnce()
     expect(openUrl).not.toHaveBeenCalled()
+  })
+
+  it('keeps the selected next option through a changed GPS origin and pending results', async () => {
+    native.mockReturnValue(true)
+    mount()
+    byText('Not this one, show next').click()
+    await nextTick()
+    directionsControl().click()
+    await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith({ url: walkingDirectionsUrl(second) }))
+    const newOrigin = { lat: 14.555, lng: 121.0244 }
+    reactive(loc).position = newOrigin
+    reactive(fixtures).fetching = true
+    reactive(fixtures).origin = null
+    await nextTick()
+    expect(directionsControl()).toBeNull()
+    reactive(fixtures).origin = newOrigin
+    reactive(fixtures).fetching = false
+    await nextTick()
+    expect(root.textContent).toContain('Sample second')
+    expect(root.textContent).toContain('2 of 2')
+    expect(directionsControl()).not.toBeNull()
+  })
+
+  it('remembers the initially suggested option on launch even if fresh results reorder it', async () => {
+    native.mockReturnValue(true)
+    mount()
+    directionsControl().click()
+    await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith({ url: walkingDirectionsUrl(first) }))
+    const newOrigin = { lat: 14.555, lng: 121.0244 }
+    reactive(loc).position = newOrigin
+    reactive(fixtures).fetching = true
+    reactive(fixtures).origin = null
+    await nextTick()
+    reactive(fixtures).places = [sample('first', 400, first), sample('second', 100, second)]
+    reactive(fixtures).origin = newOrigin
+    reactive(fixtures).fetching = false
+    await nextTick()
+    expect(root.textContent).toContain('Sample first')
+    expect(root.textContent).toContain('2 of 2')
+  })
+
+  it('drops the previous choice when a settled current-origin search excludes it', async () => {
+    mount()
+    byText('Not this one, show next').click()
+    await nextTick()
+    reactive(fixtures).fetching = true
+    reactive(fixtures).places = [sample('first', 100, first)]
+    await nextTick()
+    reactive(fixtures).fetching = false
+    await nextTick()
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(first))
+    // Reappearing later must not silently switch the current choice back.
+    reactive(fixtures).places = [sample('first', 100, first), sample('second', 200, second)]
+    await nextTick()
+    expect(directionsControl().getAttribute('href')).toBe(walkingDirectionsUrl(first))
   })
 
   it('hands a fresh emergency destination to the native launcher', async () => {

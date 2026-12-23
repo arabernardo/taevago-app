@@ -19,8 +19,10 @@ export function usesNativeNavigation(): boolean {
   return Capacitor.isNativePlatform()
 }
 
-/** Let the OS resolve the HTTPS URL to Maps or a browser, without a package
- * visibility probe. Web/PWA use a normal HTTPS anchor instead.
+/** Let Android resolve the universal HTTPS URL to Maps or a browser, without
+ * querying installed packages. Web/PWA use a normal HTTPS anchor instead.
+ * completed only confirms an external activity was launched, not that Maps
+ * loaded a route or that the user reached the destination.
  */
 export async function openNativeWalkingDirections(destination: LatLng): Promise<boolean> {
   const url = walkingDirectionsUrl(destination)

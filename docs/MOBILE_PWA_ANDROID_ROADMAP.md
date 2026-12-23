@@ -526,7 +526,7 @@ Coarse location is approximate; fine location is more precise. See [Capacitor Ge
 |---|---|
 | C5.1 — Android Back and modal dismissal (implemented; device acceptance pending) | src/composables/useAndroidBack.ts, src/App.vue, AddPlacePage.vue, SettingsPage.vue |
 | C5.2 — Refresh on app resume (implemented; device acceptance pending) | src/composables/useNativeApp.ts, src/App.vue |
-| C5.3 — External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 8.0.2, keep its major aligned with Capacitor, test HTTPS handoff to Maps/browser and Back |
+| C5.3 — External map navigation (implemented; device acceptance pending) | src/services/navigation.ts, src/components/WalkingDirectionsButton.vue, src/views/EmergencyPage.vue |
 | C5.4 — System bars and safe areas | src/theme/variables.css |
 | C5.5 — Keyboard | src/views/AddPlacePage.vue and modal components |
 | C5.6 — Persistent settings | src/composables/usePersistedRef.ts |
@@ -553,7 +553,14 @@ App Launcher is already installed for A5.6; @capacitor/app 8.1.3 is now installe
 - [x] TypeScript, 464/464 automated tests (15 new lifecycle cases), production demo build with synthetic public configuration, PWA verification and Android sync passed. No dependency or generated native configuration changes. Android SDK/device compilation remains unverified in the automation workspace.
 - [ ] Consolidated C7 acceptance: test normal signed-in cold start, Home/Recent Apps, Back-minimize/reopen, lock/unlock, return from Maps and Android Settings, multiple rapid switches, expiry/invalid session, offline and reconnect, login/recovery pages, GPS denied/approximate/precise and changed permission, no unsolicited permission dialog, no duplicate refresh, preserved map/list selection or Add CR draft when the session remains eligible, and web/PWA regression. No real Android lifecycle, external Maps handoff or native OAuth tested yet.
 
-C5.3 (external map navigation) is next; manual verification is deferred to the consolidated acceptance as requested by the owner.
+#### C5.3 — External map navigation (implemented)
+- [x] Retain A5.6 universal HTTPS Google Maps walking-directions URL (api=1, destination coordinates, travelmode=walking). It requires no API key or metered routing API; Android resolves the link to Maps or a browser according to installed apps and link preferences. App Launcher 8.0.2 opens the external activity without querying packages; keep native and web/PWA paths separate. A successful launch is not proof that a route loaded or the user arrived.
+- [x] Preserve the chosen Emergency restroom ID across transient GPS-origin changes and loading results after C5.2 foreground refresh, including the first option after launch. Drop it only on a settled, current-origin eligible search that excludes it; explicit refresh still resets choice. Retain all existing GPS, availability and result guards.
+- [x] Retain retry and selectable HTTPS link on native launch failure; add Copy link with device clipboard or manual selection fallback, and recheck the same candidate guard before copying. Suppress stale failure messages if the destination changes. No new dependency, API key, native package queries or permissions.
+- [x] TypeScript, 470/470 automated tests (6 new navigation/selection/clipboard cases), production demo build with synthetic public configuration, PWA verification and Android sync passed. Android SDK compilation and actual native launch remain unverified.
+- [ ] Consolidated C7 acceptance: from Details and Emergency verify installed/enabled Maps and disabled/absent Maps browser fallback, correct destination/walking mode, device link preferences, no Maps/browser handler, launch failure retry and clipboard/selection, stale GPS guard, rapid tap prevention, Back/Home return and current eligible candidate retention after refreshed GPS, fallback when candidate is no longer eligible, offline warning, sample pin notice, portrait/landscape and browser/PWA links. Real OS handoff and clipboard behavior remain device checks.
+
+C5.4 (system bars and safe areas) is next; manual verification is deferred to the consolidated acceptance as requested by the owner.
 
 ### C6. Branding
 - Reuse the approved B3 icon artwork; platform-specific files are still required.

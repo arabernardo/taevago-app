@@ -104,9 +104,13 @@ const scheduleNow = computed(() => {
 const resultsMatch = computed(() => matchesEmergencyOrigin(data.value, loc.position))
 const ranked = computed(() => resultsMatch.value
   ? rankForEmergency(data.value!.places, EMERGENCY_RESULT_LIMIT, scheduleNow.value) : [])
-watch(ranked, list => {
-  if (chosenId.value && !list.some(p => p.id === chosenId.value)) chosenId.value = null
-})
+// A new GPS origin temporarily has no matching results. Keep the selected ID
+// until a trustworthy, settled search confirms it is no longer eligible.
+watch([ranked, resultsMatch, isLoading, isFetching, isError, () => loc.emergencyIssue],
+  ([list, matches, loading, fetching, failed, issue]) => {
+    if (matches && !loading && !fetching && !failed && !issue &&
+        chosenId.value && !list.some(p => p.id === chosenId.value)) chosenId.value = null
+  })
 const index = computed(() => Math.max(0, ranked.value.findIndex(p => p.id === chosenId.value)))
 const current = computed(() => ranked.value[index.value])
 const currentAvailability = computed<Availability>(() => current.value
@@ -153,6 +157,8 @@ function directionsGuard(candidate: PlaceView) {
         actionNotice.value = 'This suggestion has changed. Choose another option or refresh the search.'
         return false
       }
+      // Remember even the first (implicitly selected) option before leaving for Maps.
+      chosenId.value = candidate.id
       return true
     } catch {
       void refreshCandidates()
