@@ -525,7 +525,7 @@ Coarse location is approximate; fine location is more precise. See [Capacitor Ge
 | Task | Files |
 |---|---|
 | C5.1 — Android Back and modal dismissal (implemented; device acceptance pending) | src/composables/useAndroidBack.ts, src/App.vue, AddPlacePage.vue, SettingsPage.vue |
-| C5.2 — Refresh on app resume | new src/composables/useNativeApp.ts |
+| C5.2 — Refresh on app resume (implemented; device acceptance pending) | src/composables/useNativeApp.ts, src/App.vue |
 | C5.3 — External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 8.0.2, keep its major aligned with Capacitor, test HTTPS handoff to Maps/browser and Back |
 | C5.4 — System bars and safe areas | src/theme/variables.css |
 | C5.5 — Keyboard | src/views/AddPlacePage.vue and modal components |
@@ -546,7 +546,14 @@ App Launcher is already installed for A5.6; @capacitor/app 8.1.3 is now installe
 - [x] TypeScript and production demo build, 449/449 automated tests (20 new Back policy/registration cases), PWA verification and Android sync passed; Android SDK/device build not run in the automation workspace.
 - [ ] Consolidated C7 acceptance: Android system Back/gesture closes each open modal without leaving the page; close an Ionic select/alert before leaving its parent; cancel only the Add CR map draft and preserve form/confirmed pin; cancel Settings edit/logout/delete confirmation without submitting; Back during pending Add CR/Settings submission does not navigate; Profile/Add CR return to Explore, Settings to Profile, Details/Emergency return to previous screen (Explore fallback if opened directly); Explore/Welcome minimize and reopening restores the app; login/register/forgot/verify Back uses safe destinations, callback/recovery does not bypass auth; keyboard hides first on device; browser/PWA Back remains unchanged. Test both portrait and landscape on Android emulator/device. No native Google OAuth is claimed by this change.
 
-C5.2 (native resume) is next; manual verification is deferred to the consolidated acceptance as requested by the owner.
+#### C5.2 — Native foreground lifecycle (implemented)
+- [x] Reuse @capacitor/app 8.1.3. Subscribe to Android appStateChange and read the initial native state without overriding a newer event. Use native state once known, with browser visibility and persisted pageshow as fallback. Keep browser/PWA and iOS on the browser lifecycle path.
+- [x] On a foreground transition, reconcile the existing auth session first using the existing SDK/store policy and throttling, then refresh GPS non-interactively only if the active route and current auth state permit core access. No new polling, OS permission prompt, forced sign-in, update, navigation or draft reset is introduced. Root startup/route/account GPS checks respect known foreground state too; existing page-specific and manual actions are unchanged.
+- [x] Coalesce duplicate native/browser events, invalidate a pending foreground refresh when the app backgrounds or unmounts, ignore superseded foreground results before starting GPS, and remove only the lifecycle listener (preserving the C5.1 Back listener). An already-started location request retains the existing bounded timeout/deduplication and account generation checks; no new background tracking.
+- [x] TypeScript, 464/464 automated tests (15 new lifecycle cases), production demo build with synthetic public configuration, PWA verification and Android sync passed. No dependency or generated native configuration changes. Android SDK/device compilation remains unverified in the automation workspace.
+- [ ] Consolidated C7 acceptance: test normal signed-in cold start, Home/Recent Apps, Back-minimize/reopen, lock/unlock, return from Maps and Android Settings, multiple rapid switches, expiry/invalid session, offline and reconnect, login/recovery pages, GPS denied/approximate/precise and changed permission, no unsolicited permission dialog, no duplicate refresh, preserved map/list selection or Add CR draft when the session remains eligible, and web/PWA regression. No real Android lifecycle, external Maps handoff or native OAuth tested yet.
+
+C5.3 (external map navigation) is next; manual verification is deferred to the consolidated acceptance as requested by the owner.
 
 ### C6. Branding
 - Reuse the approved B3 icon artwork; platform-specific files are still required.

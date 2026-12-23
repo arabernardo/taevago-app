@@ -16,6 +16,7 @@ import { useIsMutating, useQueryClient } from '@tanstack/vue-query'
 import AppUpdatePrompt from '@/components/AppUpdatePrompt.vue'
 import { usePWA } from '@/composables/usePWA'
 import { useAndroidBack } from '@/composables/useAndroidBack'
+import { useNativeApp } from '@/composables/useNativeApp'
 import { hasUpdateBlockers } from '@/composables/useUpdateGuard'
 import { isAuthPreviewRoute } from '@/config/authRoutes'
 import { useAuthStore } from '@/stores/auth'
@@ -38,6 +39,12 @@ useAndroidBack(auth)
  // Invalidate cached pages only when an existing account loses access or changes.
 const outletKey = ref(0)
 const canUseLocation = () => auth.canAccessCore() && !isAuthPreviewRoute(route.path)
+const { isForeground } = useNativeApp({
+  reconcileSession: () => auth.reconcileSession(),
+  canUseLocation,
+  refreshLocation: () => location.refresh(false),
+})
+const canEnsureLocation = () => isForeground() && canUseLocation()
 const queryClient = useQueryClient()
 const pendingMutations = useIsMutating()
 // Do not interrupt emergency use, the Add CR screen, cached unsaved drafts,
@@ -47,24 +54,12 @@ const { showPrompt, applying, reloadRequired, error: updateError, later, updateN
   sessionChecking: auth.sessionChecking, hasBlockers: hasUpdateBlockers.value,
   pendingMutations: Math.max(pendingMutations.value, queryClient.isMutating()),
 }))
-async function resume() {
-  await auth.reconcileSession()
-  if (canUseLocation()) void location.refresh(false)
-}
-function onVisibilityChange() {
-  if (document.visibilityState === 'visible') void resume()
-}
-function onPageShow(event: PageTransitionEvent) {
-  if (event.persisted) void resume()
-}
 function onOnline() { void auth.reconnectSession() }
 function onStorage(event: StorageEvent) {
   if (event.key === 'taevago.recovery.pending' || event.key?.startsWith('taevago.deleted.') || event.key === null) void auth.reconcileSession()
 }
 onMounted(() => {
-  if (canUseLocation()) void location.ensure()
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  window.addEventListener('pageshow', onPageShow)
+  if (canEnsureLocation()) void location.ensure()
   window.addEventListener('online', onOnline)
   window.addEventListener('storage', onStorage)
 })
@@ -80,17 +75,15 @@ watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id], [wasAllowed
   if (!allowed && !isAuthPreviewRoute(route.path)) {
     void router.replace(auth.status === 'signed-out' ? '/welcome' : { path: '/login', query: { returnTo: safeReturnPath(route.path) } })
   }
-  if (allowed && !isAuthPreviewRoute(route.path)) void location.ensure()
+  if (canEnsureLocation()) void location.ensure()
 }, { flush: 'pre' })
 // Start loading the name as soon as an eligible session exists, without
 // delaying Explore. Run after the account-change cache cleanup above.
 watch([() => auth.coreAllowed, () => auth.user?.id], ([allowed, id]) => {
   if (allowed && id && navigator.onLine !== false) void queryClient.prefetchQuery(accountProfileQuery(id))
 }, { immediate: true })
-watch(() => route.path, () => { if (canUseLocation()) void location.ensure() })
+watch(() => route.path, () => { if (canEnsureLocation()) void location.ensure() })
 onUnmounted(() => {
-  document.removeEventListener('visibilitychange', onVisibilityChange)
-  window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('online', onOnline)
   window.removeEventListener('storage', onStorage)
 })
