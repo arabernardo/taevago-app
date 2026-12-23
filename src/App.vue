@@ -15,6 +15,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useIsMutating, useQueryClient } from '@tanstack/vue-query'
 import AppUpdatePrompt from '@/components/AppUpdatePrompt.vue'
 import { usePWA } from '@/composables/usePWA'
+import { useAndroidBack } from '@/composables/useAndroidBack'
 import { hasUpdateBlockers } from '@/composables/useUpdateGuard'
 import { isAuthPreviewRoute } from '@/config/authRoutes'
 import { useAuthStore } from '@/stores/auth'
@@ -32,6 +33,7 @@ const filters = useFiltersStore()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+useAndroidBack(auth)
 // Keep public callbacks mounted when a new session becomes eligible.
  // Invalidate cached pages only when an existing account loses access or changes.
 const outletKey = ref(0)

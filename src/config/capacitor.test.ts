@@ -29,7 +29,7 @@ describe('Capacitor Android preparation', () => {
   })
 
   it('keeps existing native plugins on the same major as the runtime', () => {
-    for (const name of ['@capacitor/app-launcher', '@capacitor/geolocation']) {
+    for (const name of ['@capacitor/app', '@capacitor/app-launcher', '@capacitor/geolocation']) {
       expect(manifest.dependencies[name]).toMatch(/^8\.\d+\.\d+$/)
       expect(version(name)).toBe(manifest.dependencies[name])
     }

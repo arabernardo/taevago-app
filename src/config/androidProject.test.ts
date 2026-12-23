@@ -24,10 +24,11 @@ describe('Generated Android project', () => {
   })
 
   it('syncs native dependencies with project-relative paths and Java 21', () => {
-    for (const name of ['android/capacitor', 'app-launcher/android', 'geolocation/android']) {
+    for (const name of ['android/capacitor', 'app/android', 'app-launcher/android', 'geolocation/android']) {
       expect(settings).toContain(`../node_modules/@capacitor/${name}`)
     }
     expect(settings).not.toContain('../../')
+    expect(plugins).toContain("implementation project(':capacitor-app')")
     expect(plugins).toContain("implementation project(':capacitor-app-launcher')")
     expect(plugins).toContain("implementation project(':capacitor-geolocation')")
     expect(plugins).toContain('JavaVersion.VERSION_21')

@@ -74,6 +74,7 @@ import { accountProfileQuery } from '@/composables/accountProfile'
 import { updateAccountDisplayName, readAccountProfile, validateDisplayName } from '@/services/profile'
 import { showToast } from '@/utils/toast'
 import { useUpdateBlocker } from '@/composables/useUpdateGuard'
+import { useAndroidPageBack } from '@/composables/useAndroidBack'
 const auth = useAuthStore()
 const { offline } = useNetwork()
 const qc = useQueryClient()
@@ -88,6 +89,12 @@ const actionError = ref('')
 function clearAction() { name.value = ''; action.value = null; password.value = ''; confirmation.value = ''; actionError.value = '' }
 onIonViewWillLeave(clearAction)
 onBeforeUnmount(clearAction)
+useAndroidPageBack('/settings', () => {
+  if (pending.value || auth.busy) return true
+  if (!action.value) return false
+  clearAction()
+  return true
+})
 async function confirmAction() {
   if (pending.value || auth.busy || (action.value !== 'logout' && action.value !== 'delete')) return
   const owner = auth.user?.id

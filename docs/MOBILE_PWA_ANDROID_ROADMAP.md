@@ -524,20 +524,29 @@ Coarse location is approximate; fine location is more precise. See [Capacitor Ge
 
 | Task | Files |
 |---|---|
-| Test Android Back and modal dismissal | src/router/index.ts, src/App.vue |
-| Refresh on app resume | new src/composables/useNativeApp.ts |
-| External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 8.0.2, keep its major aligned with Capacitor, test HTTPS handoff to Maps/browser and Back |
-| System bars and safe areas | src/theme/variables.css |
-| Keyboard | src/views/AddPlacePage.vue and modal components |
-| Persistent settings | src/composables/usePersistedRef.ts |
-| Network status | new src/composables/useNetwork.ts |
-| Hide PWA install prompt | new src/composables/usePWA.ts |
-| Disable native service worker registration | src/main.ts, vite.config.ts |
-| Native authentication | Supabase session storage, system browser OAuth/PKCE, app callback/deep links, email verification/recovery and logout; test emulator and device where available |
+| C5.1 — Android Back and modal dismissal (implemented; device acceptance pending) | src/composables/useAndroidBack.ts, src/App.vue, AddPlacePage.vue, SettingsPage.vue |
+| C5.2 — Refresh on app resume | new src/composables/useNativeApp.ts |
+| C5.3 — External map navigation | Existing src/services/navigation.ts and src/components/WalkingDirectionsButton.vue; sync installed App Launcher 8.0.2, keep its major aligned with Capacitor, test HTTPS handoff to Maps/browser and Back |
+| C5.4 — System bars and safe areas | src/theme/variables.css |
+| C5.5 — Keyboard | src/views/AddPlacePage.vue and modal components |
+| C5.6 — Persistent settings | src/composables/usePersistedRef.ts |
+| C5.7 — Network status | new src/composables/useNetwork.ts |
+| C5.8 — Hide PWA install prompt | new src/composables/usePWA.ts |
+| C5.9 — Disable native service worker registration | src/main.ts, vite.config.ts |
+| C5.10 — Native authentication | Supabase session storage, system browser OAuth/PKCE, app callback/deep links, email verification/recovery and logout; test emulator and device where available |
 
 Application lifecycle describes opening, closing, backgrounding and resuming an app.
 
-App Launcher is already installed for A5.6. Optional compatible packages: @capacitor/app (lifecycle/back), @capacitor/browser (external web pages), @capacitor/network (connectivity), @capacitor/preferences (settings), @capacitor/status-bar, @capacitor/splash-screen, @capacitor/camera (later), @capacitor/haptics (vibration feedback).
+App Launcher is already installed for A5.6; @capacitor/app 8.1.3 is now installed for C5.1 (Back and future lifecycle events). Optional compatible packages: @capacitor/browser (external web pages), @capacitor/network (connectivity), @capacitor/preferences (settings), @capacitor/status-bar, @capacitor/splash-screen, @capacitor/camera (later), @capacitor/haptics (vibration feedback).
+
+#### C5.1 — Android Back (implemented)
+- [x] Add @capacitor/app 8.1.3, aligned with Capacitor 8, and sync native Gradle references. Register a native listener to enable Capacitor's DOM Back event; navigation is handled only in Ionic. Release the listener on app teardown.
+- [x] Ionic overlays (filters, rating, reporting and native Ionic selects/alerts) keep their priority above page handlers. Active Add CR pin editing cancels only the unconfirmed pin; existing form/confirmed pin remains. Settings Back cancels an inline edit or confirmation before returning to Profile. Pending Add CR and Settings operations consume Back while working. Hidden retained pages do not intercept it.
+- [x] At Explore/Welcome root, Back minimizes the app rather than exiting or signing out. Profile/Add CR return to Explore; Settings returns to Profile; Details/Emergency use Ionic history when available, with Explore as the direct-entry fallback. Auth operations in progress consume Back; recovery lock remains intact when minimizing. Existing router guards and web/iOS behavior unchanged.
+- [x] TypeScript and production demo build, 449/449 automated tests (20 new Back policy/registration cases), PWA verification and Android sync passed; Android SDK/device build not run in the automation workspace.
+- [ ] Consolidated C7 acceptance: Android system Back/gesture closes each open modal without leaving the page; close an Ionic select/alert before leaving its parent; cancel only the Add CR map draft and preserve form/confirmed pin; cancel Settings edit/logout/delete confirmation without submitting; Back during pending Add CR/Settings submission does not navigate; Profile/Add CR return to Explore, Settings to Profile, Details/Emergency return to previous screen (Explore fallback if opened directly); Explore/Welcome minimize and reopening restores the app; login/register/forgot/verify Back uses safe destinations, callback/recovery does not bypass auth; keyboard hides first on device; browser/PWA Back remains unchanged. Test both portrait and landscape on Android emulator/device. No native Google OAuth is claimed by this change.
+
+C5.2 (native resume) is next; manual verification is deferred to the consolidated acceptance as requested by the owner.
 
 ### C6. Branding
 - Reuse the approved B3 icon artwork; platform-specific files are still required.

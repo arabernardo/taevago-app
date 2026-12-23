@@ -137,6 +137,7 @@ import { matchesDuplicateCheck, preparePlaceSubmission } from '@/services/contri
 import { useDuplicateCheck } from '@/composables/queries'
 import { useDebounced } from '@/composables/useDebounced'
 import { useUpdateBlocker } from '@/composables/useUpdateGuard'
+import { useAndroidPageBack } from '@/composables/useAndroidBack'
 import { ACCESS_LABEL, PLACE_TYPE_LABEL } from '@/constants/labels'
 import { placeRepo } from '@/repositories'
 import { AppError, errorMessage } from '@/services/errors'
@@ -226,6 +227,14 @@ const mutation = useMutation({
     router.push(`/place/${place.id}`)
   },
   onError: (e) => showToast(errorMessage(e), 'danger'),
+})
+
+// Back closes an unconfirmed pin picker first, without losing the form.
+useAndroidPageBack('/tabs/add', () => {
+  if (mutation.isPending.value) return true
+  if (!editing.value) return false
+  cancel()
+  return true
 })
 
 // Ionic retains tab drafts; protect changed form fields and confirmed/draft
