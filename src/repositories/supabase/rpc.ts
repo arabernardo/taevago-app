@@ -6,7 +6,7 @@ import { assertRepositoryOwner, requireRepositoryAccess } from '../access'
 const knownErrors = new Set<AppErrorCode>([
   'TOO_FAR', 'INVALID_LOCATION', 'RATE_LIMIT', 'DUPLICATE',
   'ALREADY_REVIEWED', 'ALREADY_CONFIRMED', 'OWN_PLACE', 'NOT_FOUND',
-  'ACCOUNT_CHANGED', 'SHARED_TESTER_ONLY', 'INVALID_INPUT', 'REVIEW_LIMIT', 'CONFIRM_LIMIT', 'REPORT_LIMIT', 'ALREADY_REPORTED',
+  'ACCOUNT_CHANGED', 'SHARED_TESTER_ONLY', 'INVALID_INPUT', 'REVIEW_LIMIT', 'CONFIRM_LIMIT', 'REPORT_LIMIT', 'ALREADY_REPORTED', 'MODERATOR_ONLY',
 ])
 
 /** No demo fallback. A failed shared request must not look like a successful local save. */

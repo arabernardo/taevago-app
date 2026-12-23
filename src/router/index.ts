@@ -24,6 +24,9 @@ const routes: RouteRecordRaw[] = [
   { path: '/place/:id', component: () => import('@/views/PlaceDetailPage.vue'), props: true },
   { path: '/settings', component: () => import('@/views/SettingsPage.vue') },
   { path: '/emergency', component: () => import('@/views/EmergencyPage.vue') },
+  { path: '/moderation', component: () => import('@/views/ModerationPage.vue') },
+  { path: '/privacy', component: () => import('@/views/LegalPage.vue'), props: { kind: 'privacy' } },
+  { path: '/terms', component: () => import('@/views/LegalPage.vue'), props: { kind: 'terms' } },
 ]
 
 export default createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes })

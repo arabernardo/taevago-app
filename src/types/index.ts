@@ -110,6 +110,33 @@ export interface Report {
   createdAt: string
 }
 
+/** Statuses a moderator may store. 'live' is derived from confirmations, never stored. */
+export const MODERATION_PLACE_STATUSES = ['pending', 'closed', 'hidden'] as const
+export type ModerationPlaceStatus = (typeof MODERATION_PLACE_STATUSES)[number]
+export type ReportOutcome = 'resolved' | 'dismissed'
+
+/** One open report in the moderation queue. Reporter identity is never included. */
+export interface ModerationItem {
+  id: string
+  reason: ReportReason
+  note?: string
+  createdAt: string
+  targetType: 'place' | 'review'
+  place: { id: string; name: string; status: PlaceStatus; storedStatus: PlaceStatus; location: LatLng }
+  review?: { id: string; stars: number; comment?: string; createdAt: string }
+  openReportsOnTarget: number
+}
+
+/** A hidden or closed place a moderator can restore. */
+export interface ModeratedPlace {
+  id: string
+  name: string
+  storedStatus: 'hidden' | 'closed'
+  location: LatLng
+  changedAt: string
+  note?: string
+}
+
 export interface Profile {
   id: string
   displayName: string

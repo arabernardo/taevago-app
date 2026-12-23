@@ -173,3 +173,59 @@ external tooling) with minimal simulated Auth users, claims, roles and the
 actual migrations/SQL test suites. This validates SQL execution and
 database grants in that harness, not the real Supabase Auth API, concurrency,
 project configuration or live deployment.
+
+## D5 — Report review and moderation
+
+Adds a moderator list, a report lifecycle (open → resolved/dismissed) and an
+audit log, plus five checked RPCs used by the app's hidden **Moderation**
+page (Settings → Moderation → Review reports, visible to moderators only).
+No moderators are added by the migration, and no data is changed except
+that existing reports become `open`.
+
+### Apply and verify
+
+1. Confirm the D2/D3 migration is applied. Do not rerun earlier migrations.
+2. In a new SQL Editor query, run the entire
+   `migrations/20261224000100_moderation.sql` once.
+3. Run `tests/moderation_security.sql` in a separate query. Expect
+   **D5 moderation security checks passed; fixtures rolled back**.
+   If it fails, roll back before retrying.
+4. Approve moderator accounts (verified accounts only). Replace the example
+   address in your own SQL Editor; never share real emails in chat:
+
+   ```sql
+   insert into taevago_private.moderators (user_id)
+   select id from auth.users
+   where email = 'moderator@example.invalid' and email_confirmed_at is not null
+   on conflict do nothing;
+   ```
+
+   To revoke: `delete from taevago_private.moderators where user_id = '<id>';`
+   Being a moderator does not make an account a contribution tester, and
+   vice versa.
+5. Audit trail (owner only):
+
+   ```sql
+   select created_at, action, place_id, review_id, report_id, new_status, note
+   from taevago_private.moderation_log order by created_at desc limit 50;
+   ```
+
+### Moderation rules
+
+- Moderators see the report reason/note and the reported restroom or review,
+  never who reported it or who wrote the content.
+- **Hide** removes a restroom from all lists, details and duplicate checks and
+  from its creator's points. **Mark closed** keeps it visible as closed.
+  **Restore** sets it back to Unverified; live status is still derived from
+  two distinct confirmations. Any of these marks the restroom's open reports
+  as handled. Hidden and closed restrooms are listed under **Hidden or closed
+  restrooms** on the Moderation page so they can be restored.
+- **Remove review** permanently deletes the review (and its reports). If the
+  reviewer has no other review of that restroom, their feature votes and the
+  confirmation that came with the review are removed too.
+- **Mark handled / Dismiss** closes a single report without changing content.
+- All actions are written to `taevago_private.moderation_log` (IDs and the
+  optional note only; no review text). Deleting a moderator account keeps
+  the log entries without the moderator ID.
+- Verified with the same embedded PostgreSQL harness as D2/D3
+  (all three SQL suites pass together); not yet run on real Supabase.

@@ -635,7 +635,8 @@ A database table organizes related records. A migration records database structu
 - [x] Mask other accounts' creator/reviewer/confirmation IDs in shared results; preserve distinct confirmation totals. Profiles and reports remain private; server-only direct CRUD restrictions and RLS retained.
 - [x] Add private owner-managed test contributor allowlist with RLS, no default members, account deletion cascade and explicit approved-client write RPC grants. Verified nonmembers may read but cannot contribute through the API. The allowlist is independent of the frontend build gate.
 - [x] Verify synthetic deletion relationships and derived aggregate recalculation in embedded PostgreSQL with simulated Auth; real Auth API/deletion and cross-account/on-device acceptance pending.
-- [ ] Apply D2/D3 migration in the dedicated Taevago test project, run SQL suite, approve intended verified test accounts and perform real two-account reads/writes, account isolation, deletion and failure-path tests.
+- [x] Apply D2/D3 migration in the dedicated Taevago test project, run SQL suite and approve intended verified test accounts (owner-reported 2026-12-23).
+- [ ] Perform real two-account reads/writes, account isolation, deletion and failure-path tests — step-by-step script: [D2_D3_ACCEPTANCE.md](D2_D3_ACCEPTANCE.md) (14 checks).
 
 ### D3. Server-side rules — implemented; live acceptance pending
 - [x] 150m server-side proximity for new places, reviews and confirmations; invalid coordinates rejected. Reports may be submitted remotely and do not count as visits. GPS coordinates can still be spoofed.
@@ -658,11 +659,16 @@ Row Level Security (RLS) controls which database records a user can read or modi
 - Files: supabase/migrations/, proposed import script under scripts/, src/repositories/supabase/, src/types/index.ts.
 - Consider paid in-app walking routing only if needed after launch.
 
-### D5. Moderation and privacy
-- [ ] Add real report review and moderation workflow.
-- [ ] If adding photos, allow entrance/signage only; avoid photos of people inside restrooms.
-- [ ] Explain location, account and content collection.
-- Files: src/components/RateModal.vue, src/components/ReportModal.vue, new src/services/uploads.ts, src/views/PrivacyPolicyPage.vue, src/views/TermsPage.vue, src/repositories/supabase/SupabaseReportRepository.ts, supabase/migrations/.
+### D5. Moderation and privacy — implemented; live acceptance pending
+Owner decisions (2026-12-23): in-app moderator page; moderators approved by the owner in SQL; owner supplies Privacy Policy/Terms text (pages built, wording not drafted).
+- [x] Report review and moderation workflow: migration `supabase/migrations/20261224000100_moderation.sql` adds a private moderator list (empty by default), report status (open/resolved/dismissed), private audit log and six RPCs (one access check plus five moderator-only). In-app **Moderation** page (Settings → Moderation, moderators only): open reports oldest first without reporter identities; hide / mark closed / restore a restroom; permanently remove a review; mark handled / dismiss a report; list of hidden or closed restrooms to restore. Offline actions fail instead of queuing.
+- [x] Rollback-only SQL suite `supabase/tests/moderation_security.sql` (anonymous/non-moderator/unverified/spoofed identity denied, queue privacy, validation, side effects on votes/confirmations/points, audit log, deletion cascade). Passed together with the B5A and D2/D3 suites on embedded PostgreSQL; `npm run verify:shared-migration` extended; 534 app tests, typecheck, build and PWA checks pass.
+- [ ] Apply the D5 migration on the test project, run the SQL suite, approve a moderator and run checks M1–M10 in [D2_D3_ACCEPTANCE.md](D2_D3_ACCEPTANCE.md#d5-moderation-acceptance-after-20261224000100_moderationsql).
+- [x] Public `/privacy` and `/terms` pages (reachable without an account; linked from Settings → About and Register). They show "not published yet" until text is added to `src/content/legal.ts` (plain text only, never HTML).
+- [ ] Owner supplies Privacy Policy and Terms text (explain location, account and content collection; consider review against the Philippine Data Privacy Act before public release).
+- [ ] Photos: not implemented. If added later, allow entrance/signage only; avoid photos of people inside restrooms.
+- Moderator rewards/points policy: unchanged; hidden content no longer earns points (derived). No automatic hiding from report counts.
+- Files: supabase/migrations/20261224000100_moderation.sql, supabase/tests/moderation_security.sql, src/repositories/supabase/SupabaseModerationRepository.ts, src/composables/moderation.ts, src/views/ModerationPage.vue, src/views/LegalPage.vue, src/content/legal.ts, src/views/SettingsPage.vue, src/router/index.ts, src/config/authRoutes.ts, vercel.json, vite.config.ts.
 
 User-generated content is information contributed by users.
 

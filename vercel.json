@@ -19,7 +19,10 @@
     { "source": "/tabs/profile", "destination": "/index.html" },
     { "source": "/place/:id", "destination": "/index.html" },
     { "source": "/settings", "destination": "/index.html" },
-    { "source": "/emergency", "destination": "/index.html" }
+    { "source": "/emergency", "destination": "/index.html" },
+    { "source": "/moderation", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" }
   ],
   "headers": [
     {

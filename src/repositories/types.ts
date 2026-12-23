@@ -1,5 +1,6 @@
 import type {
-  LatLng, NearbyQuery, NewPlaceInput, NewReportInput, NewReviewInput, PlaceDetailView, PlaceView, Profile, Report, Review,
+  LatLng, ModeratedPlace, ModerationItem, ModerationPlaceStatus, NearbyQuery, NewPlaceInput, NewReportInput, NewReviewInput,
+  PlaceDetailView, PlaceView, Profile, Report, ReportOutcome, Review,
 } from '@/types'
 
 /**
@@ -27,4 +28,17 @@ export interface ReportRepository {
 
 export interface ProfileRepository {
   getMe(): Promise<Profile>
+}
+
+/**
+ * D5 moderation. The database checks the moderator allowlist on every call;
+ * isModerator only decides whether the app shows the Moderation entry.
+ */
+export interface ModerationRepository {
+  isModerator(): Promise<boolean>
+  listOpenReports(): Promise<ModerationItem[]>
+  listHiddenOrClosedPlaces(): Promise<ModeratedPlace[]>
+  setPlaceStatus(placeId: string, status: ModerationPlaceStatus, note?: string): Promise<void>
+  removeReview(reviewId: string, note?: string): Promise<void>
+  closeReport(reportId: string, outcome: ReportOutcome, note?: string): Promise<void>
 }

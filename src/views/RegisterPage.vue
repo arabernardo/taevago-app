@@ -51,6 +51,7 @@
         </form>
         <GoogleSignIn v-if="!completed" :disabled="offline || submitting" />
         <p v-if="!completed" class="footer">Already have an account? <router-link to="/login">Log in</router-link></p>
+        <p class="footer legal-links"><router-link to="/privacy">Privacy Policy</router-link> · <router-link to="/terms">Terms of Use</router-link></p>
       </main>
     </ion-content>
   </ion-page>

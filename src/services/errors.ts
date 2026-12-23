@@ -20,6 +20,7 @@ export type AppErrorCode =
   | 'CONFIRM_LIMIT'
   | 'REPORT_LIMIT'
   | 'ALREADY_REPORTED'
+  | 'MODERATOR_ONLY'
 
 export class AppError extends Error {
   code: AppErrorCode
@@ -49,6 +50,7 @@ const MESSAGES: Record<AppErrorCode, string> = {
   CONFIRM_LIMIT: `You can submit up to ${MAX_CONFIRMATIONS_PER_DAY} direct confirmations in 24 hours.`,
   REPORT_LIMIT: `You can send up to ${MAX_REPORTS_PER_DAY} reports in 24 hours.`,
   ALREADY_REPORTED: 'You already sent this report in the last 24 hours.',
+  MODERATOR_ONLY: 'This account is not a moderator.',
 }
 
 export function errorMessage(e: unknown): string {

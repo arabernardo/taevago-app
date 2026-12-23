@@ -41,6 +41,17 @@
           <ion-button expand="block" :color="action === 'delete' ? 'danger' : 'primary'" :disabled="pending || auth.busy || (action === 'delete' && (offline || !password || confirmation !== 'DELETE'))" @click="confirmAction">{{ pending ? 'Working…' : action === 'delete' ? 'Permanently delete' : 'Confirm logout' }}</ion-button>
           <ion-button expand="block" fill="clear" :disabled="pending" @click="clearAction">Cancel</ion-button>
         </section>
+      <template v-if="isModerator">
+        <p class="section-title">Moderation</p>
+        <ion-list inset lines="full">
+          <ion-item button :detail="true" router-link="/moderation"><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Review reports</ion-label></ion-item>
+        </ion-list>
+      </template>
+      <p class="section-title">About</p>
+      <ion-list inset lines="full">
+        <ion-item button :detail="true" router-link="/privacy"><ion-icon slot="start" :icon="documentTextOutline" /><ion-label>Privacy Policy</ion-label></ion-item>
+        <ion-item button :detail="true" router-link="/terms"><ion-icon slot="start" :icon="documentTextOutline" /><ion-label>Terms of Use</ion-label></ion-item>
+      </ion-list>
       <template v-if="appEnvironment.allowDevTools">
         <p class="section-title">Dev tools (mock data only)</p>
         <ion-list inset lines="full">
@@ -64,8 +75,9 @@ import { isDeviceOnline } from '@/services/connectivity'
 import { useNetwork } from '@/composables/useNetwork'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import { IonPage, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonToggle, onIonViewWillLeave } from '@ionic/vue'
-import { personOutline, mailOutline, logOutOutline, trashOutline } from 'ionicons/icons'
-import { ref, onBeforeUnmount } from 'vue'
+import { personOutline, mailOutline, logOutOutline, trashOutline, shieldCheckmarkOutline, documentTextOutline } from 'ionicons/icons'
+import { useIsModerator } from '@/composables/moderation'
+import { computed, ref, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
@@ -81,6 +93,9 @@ const auth = useAuthStore()
 const { offline } = useNetwork()
 const qc = useQueryClient()
 const settings = useSettingsStore()
+// Only shown in shared mode; the database rechecks on every moderation call.
+const moderatorCheck = useIsModerator()
+const isModerator = computed(() => appEnvironment.dataSource === 'supabase' && moderatorCheck.data.value === true)
 const name = ref('')
 const router = useRouter()
 const action = ref<'edit' | 'logout' | 'delete' | null>(null)

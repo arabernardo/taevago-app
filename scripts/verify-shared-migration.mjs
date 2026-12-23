@@ -43,4 +43,20 @@ assert.doesNotMatch(d23, /insert into taevago_private\.contribution_testers/i)
 assert.doesNotMatch(d23, /^grant\s+(?!execute)/im)
 assert.match(d23, /grant execute on function[\s\S]+?to authenticated;/)
 assert.match(d23, /\bbegin;[\s\S]*\bcommit;\s*$/i)
-console.log('D1–D3 migration static checks passed (SQL execution still required).')
+const d5 = readFileSync(new URL('../supabase/migrations/20261224000100_moderation.sql', import.meta.url), 'utf8')
+for (const rpc of ['taevago_is_moderator', 'taevago_mod_queue', 'taevago_mod_places', 'taevago_mod_set_place_status', 'taevago_mod_remove_review', 'taevago_mod_close_report']) {
+  const definition = new RegExp('create function public\\.' + rpc + '\\(expected_owner uuid[\\s\\S]*?\\$\\$;').exec(d5)?.[0]
+  assert.ok(definition, rpc + ' must require expected_owner')
+  assert.match(definition, /security definer set search_path = ''/)
+  assert.match(definition, rpc === 'taevago_is_moderator'
+    ? /taevago_private\.require_actor\(expected_owner\)/ : /taevago_private\.require_moderator\(expected_owner\)/)
+}
+for (const table of ['moderators', 'moderation_log']) {
+  assert.match(d5, new RegExp('alter table taevago_private\\.' + table + ' enable row level security;'))
+  assert.match(d5, new RegExp('revoke all on taevago_private\\.' + table + ' from public, anon, authenticated;'))
+}
+assert.doesNotMatch(d5, /insert into taevago_private\.moderators/i)
+assert.doesNotMatch(d5, /^grant\s+(?!execute)/im)
+assert.doesNotMatch(d5, /reporter_id[^;]*jsonb_build_object|'reporterId'/)
+assert.match(d5, /\bbegin;[\s\S]*\bcommit;\s*$/i)
+console.log('D1–D5 migration static checks passed (SQL execution still required).')
