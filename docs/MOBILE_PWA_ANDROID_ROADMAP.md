@@ -614,14 +614,19 @@ Phases A–C use a labeled demo; B5A introduces real mandatory accounts and prof
 
 **Owner-reported tester blocker (2026-12-23):** Users cannot see one another's CR submissions because repositories/index.ts always selects mock repositories and repositories/mock/db.ts stores a separate localStorage database per account and origin/device. Supabase currently has accounts/profiles only. Updated demo notice to explicitly explain local-only submissions. No records deleted, demo seeds removed, data mode switched, or existing submissions uploaded. Prioritize D1–D3 before further shared-data testing; D4 removes sample seeds from the real-data path, starts with real contributed/imported records only and preserves provenance. Apply migrations in the intended test Supabase project with server-side access controls, two-account cross-device tests and moderation/privacy prerequisites; do not simply set VITE_DATA_SOURCE=supabase before the backend is implemented. Old mock submissions require explicit, verified re-submission rather than automatic migration.
 
-### D1. Shared Supabase data
-- [ ] Reuse the Supabase client and profiles foundation from B5A; extend for shared restroom data.
-- [ ] Implement src/repositories/supabase/SupabasePlaceRepository.ts, SupabaseReviewRepository.ts, SupabaseProfileRepository.ts and SupabaseReportRepository.ts.
-- [ ] Create supabase/migrations/ for places, reviews, feature_votes, confirmations and reports; extend the existing B5A profiles migration as needed.
-- [ ] Update src/repositories/index.ts, src/repositories/types.ts, .env.example and package.json.
-- [ ] Consider PostGIS for efficient nearby searches.
+### D1. Shared Supabase data — implemented in repository; database acceptance pending (2026-12-23)
+- [x] Reuse the B5A Supabase client and account/profile foundation; no additional npm dependency is necessary.
+- [x] Implement `src/repositories/supabase/SupabasePlaceRepository.ts`, `SupabaseReviewRepository.ts`, `SupabaseProfileRepository.ts` and `SupabaseReportRepository.ts`; errors never fall back to mock data.
+- [x] Add `supabase/migrations/20261223000100_shared_restrooms.sql` for empty places, reviews, feature_votes, confirmations and reports tables, foreign keys, constraints, indexes, RLS and authenticated read RPCs. Do not change the applied profiles migration. No sample data is inserted or migrated.
+- [x] Update `src/repositories/index.ts`, `src/repositories/types.ts`, `src/config/environmentPolicy.ts`, `.env.example`; reuse the existing Supabase package in package.json and add `npm run verify:shared-migration` for static checks. The shared source is available only in local development, without developer tools or GPS bypass. Release mode remains mock/demo.
+- [x] Consider PostGIS. D1 uses a latitude index and great-circle distance check (bounded to 3 km); reassess PostGIS/GiST when real dataset size and search performance warrant it.
+- [x] Add client adapter/configuration tests and rollback-only database security test `supabase/tests/shared_restrooms_security.sql`.
+- [ ] Apply the migration to the dedicated Taevago test Supabase project and run the SQL security test. Verify with real authenticated API calls. SQL execution is not verified in the implementation workspace.
+- [ ] Confirm the read-only development preview with two verified accounts. Contributions are deliberately blocked at the database until D2/D3 review and permissions are completed. Do not change Vercel or Android configuration yet.
 
-A database table organizes related records. A migration records database structure changes. PostGIS adds geographical search capabilities.
+D1 implements checked read RPCs and prepares write RPCs for Add CR, review, confirmation and report. The write RPCs currently have no client execute grant. RLS plus explicit table privilege revocation blocks direct table access; the read endpoints check verified server identity and hide moderated-hidden places. D2/D3 must review identity binding, grants, request races, duplicate rules, proximity, abuse/rate limits, retention and points/trust before opening writes. D4/D5 must address real-data provenance, user-facing privacy and moderation before tester/public rollout. D1 alone does not make users' existing local submissions visible to each other.
+
+A database table organizes related records. A migration records database structure changes. An RPC is a function the app calls on the database server. PostGIS adds geographical search capabilities. See `supabase/README.md` for setup and security checks.
 
 ### D2. Production account integration (authentication moved to B5A)
 - [ ] Reuse B5A mandatory authentication, profiles, recovery, logout and deletion; no anonymous core access.

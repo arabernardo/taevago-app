@@ -1,13 +1,18 @@
 <template>
   <div role="status" aria-live="polite">
     <p v-if="offline" class="offline-banner">
-      <strong>Offline.</strong> Local sample data only. Street maps and directions may be unavailable.
-      Demo changes stay on this device. Access ends when your session expires; account updates need internet.
+      <strong>Offline.</strong>
+      <template v-if="appEnvironment.dataSource === 'mock'">
+        Local sample data only. Street maps and directions may be unavailable.
+        Demo changes stay on this device. Access ends when your session expires; account updates need internet.
+      </template>
+      <template v-else>Shared data needs internet. Previously loaded results may be out of date; changes cannot be saved offline.</template>
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
+import { appEnvironment } from '@/config/environment'
 import { useNetwork } from '@/composables/useNetwork'
 
 const { offline } = useNetwork()

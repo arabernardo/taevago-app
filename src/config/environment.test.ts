@@ -26,7 +26,12 @@ describe('environment policy', () => {
   })
 
   it('rejects unimplemented or invalid settings', () => {
-    expect(() => resolveEnvironment(true, 'development', 'supabase')).toThrow(/not implemented/)
+    expect(resolveEnvironment(true, 'development', 'supabase')).toEqual({
+      mode: 'development', dataSource: 'supabase', allowDevTools: false,
+    })
+    expect(() => resolveEnvironment(false, 'demo', 'supabase')).toThrow(/not enabled/)
+    expect(() => resolveEnvironment(false, 'production', 'supabase')).toThrow(/not enabled/)
+    expect(() => resolveEnvironment(true, 'demo', 'supabase')).toThrow(/not enabled/)
     expect(() => resolveEnvironment(false, 'demo', 'invalid')).toThrow(/not implemented/)
     expect(() => resolveEnvironment(true, 'typo', 'mock')).toThrow(/Invalid VITE_APP_MODE/)
   })
@@ -104,6 +109,18 @@ describe('environment safeguards', () => {
     expect(() => assertNear({ lat: 14.6, lng: 121.1 }, MOCK_ORIGIN)).toThrow()
     const { assertContributionProximity } = await import('@/services/contributionPin')
     expect(() => assertContributionProximity({ lat: 14.6, lng: 121.1 }, MOCK_ORIGIN, true)).toThrow()
+  })
+
+  it('shared development preview ignores saved mock location, proximity bypass and reset', async () => {
+    setMode(true, 'development')
+    vi.stubEnv('VITE_DATA_SOURCE', 'supabase')
+    localStorage.setItem('taevago.useMockLocation', 'true')
+    localStorage.setItem('taevago.bypassProximity', 'true')
+    const store = await settings()
+    const { resetMockData } = await import('@/repositories')
+    expect(store.useMockLocation).toBe(false)
+    expect(store.bypassProximity).toBe(false)
+    expect(resetMockData()).toBe(false)
   })
 
   it.each(['development', 'demo'] as const)('isolates stored data and guards reset in %s', async (mode) => {

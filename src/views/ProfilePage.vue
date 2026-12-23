@@ -18,9 +18,10 @@
           <p v-if="auth.user?.email" class="account-email">{{ auth.user.email }}</p>
           <p v-if="offline" role="status">Account details may be out of date until you reconnect.</p>
           <p v-else-if="accountError" role="status">Account name unavailable. <button type="button" @click="reloadAccount()">Retry</button></p>
-          <p class="muted">Local demo contributions only — not shared or synced.</p>
+          <p v-if="isMock" class="muted">Local demo contributions only — not shared or synced.</p>
+          <p v-else class="muted">Shared database preview — contribution rewards are provisional.</p>
           <ion-badge color="primary">{{ TRUST_LABEL[me.trustLevel] }}</ion-badge>
-          <p class="points">{{ me.points }} <small>demo points</small></p>
+          <p class="points">{{ me.points }} <small>{{ isMock ? 'demo points' : 'preview points' }}</small></p>
         </div>
 
         <ion-card>
@@ -61,6 +62,8 @@ import { TRUST_THRESHOLDS } from '@/services/scoring'
 import { useAuthStore } from '@/stores/auth'
 import { accountProfileQuery } from '@/composables/accountProfile'
 
+import { appEnvironment } from '@/config/environment'
+const isMock = appEnvironment.dataSource === 'mock'
 const { data: me } = useMe()
 const auth = useAuthStore()
 const { offline } = useNetwork()

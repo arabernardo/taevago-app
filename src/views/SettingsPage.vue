@@ -27,9 +27,10 @@
       </ion-list>
         <section v-if="action === 'logout' || action === 'delete'" class="confirmation" aria-label="Confirm account action">
           <h3>{{ action === 'logout' ? 'Log out?' : 'Permanently delete account?' }}</h3>
-          <p v-if="action === 'logout'">Your local demo contributions will remain on this browser for your next login.</p>
-          <template v-else>
-            <p>This permanently deletes your account and profile, and removes your demo contributions on this browser. Data on other devices and anonymous demo records are not removed.</p>
+          <p v-if="action === 'logout' && appEnvironment.dataSource === 'mock'">Your local demo contributions will remain on this browser for your next login.</p>
+          <template v-else-if="action === 'delete'">
+            <p v-if="appEnvironment.dataSource === 'mock'">This permanently deletes your account and profile, and removes your demo contributions on this browser. Data on other devices and anonymous demo records are not removed.</p>
+            <p v-else>This deletes your account, profile, reviews, votes, confirmations and reports from the shared database. Restroom locations may remain without your account ID.</p>
             <p v-if="auth.user?.identities?.some(identity => identity.provider === 'google')">If you signed up with Google and have no Taevago password, sign out, use Forgot password with your verified email to set a Taevago password, then return here. Never enter your Google password.</p>
             <label for="delete-password">Current Taevago password</label>
             <input id="delete-password" v-model="password" type="password" autocomplete="current-password" :disabled="pending" />

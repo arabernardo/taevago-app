@@ -11,6 +11,7 @@ export type AppErrorCode =
   | 'ALREADY_CONFIRMED'
   | 'OWN_PLACE'
   | 'NOT_FOUND'
+  | 'SHARED_READ_ONLY'
 
 export class AppError extends Error {
   code: AppErrorCode
@@ -31,6 +32,7 @@ const MESSAGES: Record<AppErrorCode, string> = {
   ALREADY_CONFIRMED: 'You already confirmed this place.',
   OWN_PLACE: 'You cannot confirm a place you added yourself.',
   NOT_FOUND: 'We could not find that place.',
+  SHARED_READ_ONLY: 'Shared contributions are not enabled yet. No changes were saved.',
 }
 
 export function errorMessage(e: unknown): string {

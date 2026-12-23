@@ -1,6 +1,6 @@
 export type AppEnvironment = Readonly<{
   mode: 'development' | 'demo'
-  dataSource: 'mock'
+  dataSource: 'mock' | 'supabase'
   allowDevTools: boolean
 }>
 
@@ -19,12 +19,15 @@ export function resolveEnvironment(
   if (mode === 'development' && !dev) {
     throw new Error('Development mode is not allowed in a release build. Set VITE_APP_MODE=demo.')
   }
-  if (source !== 'mock') {
+  if (source !== 'mock' && source !== 'supabase') {
     throw new Error(`Data source "${source}" is not implemented yet. Use VITE_DATA_SOURCE=mock in development or demo.`)
+  }
+  if (source === 'supabase' && (!dev || mode !== 'development')) {
+    throw new Error('Shared data is not enabled for release builds yet; D2–D5 must be completed.')
   }
   if (mode === 'production') {
     throw new Error('Production requires the real backend (planned in Phase D). Use VITE_APP_MODE=demo for a sample-data release.')
   }
 
-  return Object.freeze({ mode, dataSource: source, allowDevTools: dev && mode === 'development' })
+  return Object.freeze({ mode, dataSource: source, allowDevTools: dev && mode === 'development' && source === 'mock' })
 }

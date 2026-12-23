@@ -57,7 +57,7 @@
             <p class="confirmation">{{ confirmationLabel(current, scheduleNow) }}</p>
             <p class="availability-note" role="status">{{ availabilityNote }}</p>
             <p v-if="offline" class="offline-freshness" role="status">
-              Offline: this suggestion uses local sample data and reported hours, not live information.
+              Offline: {{ appEnvironment.dataSource === 'mock' ? 'this suggestion uses local sample data and reported hours, not live information.' : 'previously loaded shared results may be out of date.' }}
               Check access before going. Walking directions may not load.
             </p>
           </ion-card-content>
@@ -75,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import { appEnvironment } from '@/config/environment'
 import DemoNotice from '@/components/DemoNotice.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import { IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonPage, IonSpinner, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue'

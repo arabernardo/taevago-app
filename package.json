@@ -12,6 +12,7 @@
     "verify:native": "node scripts/verify-native.mjs",
     "android:open": "cap open android",
     "verify:pwa": "node scripts/verify-pwa.mjs",
+    "verify:shared-migration": "node scripts/verify-shared-migration.mjs",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "go": "npm run typecheck && npm test && vite build && npm run verify:pwa && npm run dev",

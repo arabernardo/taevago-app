@@ -3,9 +3,9 @@ import type {
 } from '@/types'
 
 /**
- * The UI only talks to these interfaces. Today they are backed by in-memory mock data
- * (repositories/mock). Later add repositories/supabase with the same shapes and switch in repositories/index.ts.
- * Every write takes the user's location because the backend must verify proximity server-side.
+ * The UI only talks to these interfaces. Mock and shared Supabase adapters implement these contracts.
+ * The selector prevents release builds from using the D1 preview backend.
+ * Every location-sensitive write takes the user's location because the backend must verify proximity server-side.
  */
 export interface PlaceRepository {
   getNearby(query: NearbyQuery): Promise<PlaceView[]>
