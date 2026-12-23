@@ -427,11 +427,14 @@ Decision: complete B5A before B6. Guests may access only Welcome, Login, Registe
   - Implemented central online-only account-operation guard, deduplicated reconnect (SDK refresh for an existing session, retry failed initialization, no second token store), offline login/register notices and disabled submit/Google actions, online-only settings/profile requests, clearer local demo/session expiry notices and local logout with explicit unconfirmed server revocation feedback. Existing expiry/recovery/deletion and repository identity gates remain authoritative for local UI; server authorization stays with Supabase/RLS. SDK restoration may require a refresh even just before expiry, so access fails closed if no eligible session is returned. No offline live API caching, queued server mutations or token duplication. 345/345 automated tests, typecheck, production build and PWA verification passed using placeholder public build configuration. Real local account and browser/device checks deferred.
 - [x] B5A.16 — Automated security and regression verification: initialization, protected routes, login/register/verification/recovery, session expiry, OAuth errors, user isolation, logout/deletion, no secret leakage, no auth response caching, update guard for auth forms/callbacks and prior A/B features. Run typecheck, tests, build and verify:pwa.
   - Automated verification completed 2026-12-23: 391/391 tests across 40 files (46 added), TypeScript, production build with synthetic public Supabase configuration, PWA verification and diff check passed. Added early HTML no-referrer policy, stricter callback token rejection and OAuth authorization URL validation, malformed-session guard, account-switch protections around confirmation/recovery signout, explicit tested update eligibility including session checks, mocked profile ownership and deletion contract tests, and built-file checks for static-only caching, excluded auth/REST/function API fallback and recognizable private credential literals. The scan is bounded/pattern-based, not proof of absence of all secrets; the frontend gate is not server authorization. No database migration, provider change, deployed function change or live user/account mutation. Previous owner-reported SQL RLS verification retained; new real Auth API signup/two-account isolation, OAuth cancellation/linking/Google-only password setup/deletion, offline browser and hosted/native callback verification remain pending for consolidated acceptance and B6/C5. B5A.17 next.
-- [ ] B5A.17 — Update README, environment template and acceptance checklist; document dashboard setup, redirect configuration, email limits and account lifecycle. Include real authentication screenshots in E. Manual acceptance remains consolidated except required owner/provider setup and integration smoke checks.
+- [x] B5A.17 — Update README, environment template and acceptance checklist; document dashboard setup, redirect configuration, email limits and account lifecycle. Include real authentication screenshots in E. Manual acceptance remains consolidated except required owner/provider setup and integration smoke checks.
+  - Documentation completed 2026-12-23: [authentication setup and acceptance](AUTHENTICATION_SETUP_AND_ACCEPTANCE.md), README and public environment template updated. Prior local smoke results retained, outstanding real API, OAuth edge cases, offline, hosted/native and final visual checks remain unchecked. TypeScript, 391/391 automated tests (40 files), production build with synthetic public configuration and PWA verification passed; promotional assets excluded from dist. B6 next (authenticated labeled demo; no public launch).
 
 Cost target remains PHP 0/month within free-tier terms and quotas, not guaranteed; check SMTP delivery, OAuth consent and hosting restrictions before release. Keep real accounts separate from local mock restroom data. B5A does not implement shared restroom records, real points, production moderation or server-side contribution rules.
 
 #### B5A consolidated acceptance
+
+Use the [detailed setup and acceptance guide](AUTHENTICATION_SETUP_AND_ACCEPTANCE.md) together with the offline/security checklists below.
 - [ ] New email account, verification/resend, valid/invalid login, recovery/reset, Google success/cancel, duplicate signup and expired links; no GPS prompt before authentication.
 - [ ] Guest direct protected URLs and installed launch redirect to auth, successful login restores safe destination, valid session survives refresh/relaunch, logout/expiry locks all core routes, account switching never exposes prior user's data or drafts.
 - [ ] Two real test accounts verify profile RLS, account deletion, no privileged keys in built files, no cached auth responses, offline valid/expired session behavior and safe update prompt during authentication.
@@ -583,6 +586,14 @@ User-generated content is information contributed by users.
 
 ### E2. Maintain the guide
 - [ ] Make guide accuracy a release checklist item; update affected sections and screenshots for each user-visible change. Do not publish the full guide as completed until actual screenshots and instructions have been reviewed.
+
+### Play Store promotional materials (owner-requested; drafts)
+
+- [x] P1–P3 — Listing/feature graphic and six screenshot layout drafts; save the original generated artwork, preview and editable templates under [docs/marketing](marketing/README.md).
+- [ ] P4–P5 — Capture actual accepted Android screens and export final listing screenshots after C/D acceptance. Do not upload conceptual placeholders.
+- [x] P6 — Draft listing copy and test-distribution demo disclosure saved in the marketing folder; review against the finished build before publishing.
+- [ ] P7 — Optional additional marketing artwork/video; deferred.
+- [ ] Final Play listing policy/accuracy review; no upload or public release yet.
 
 ## 8. Recommended order and estimates
 

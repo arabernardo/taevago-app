@@ -1,8 +1,12 @@
-# Taevago (UI-first, mock data)
+# Taevago (authenticated demo)
 
-Ionic Vue + Capacitor + TypeScript. No backend yet: restroom data comes from a local mock layer (saved to localStorage); the street basemap uses MapLibre and OpenFreeMap.
+Ionic Vue + Capacitor + TypeScript. Real Supabase authentication and private profiles are implemented; restroom data is still a labeled local mock layer (saved to localStorage). The street basemap uses MapLibre and OpenFreeMap. Public release remains blocked on real data, legal consent and final acceptance.
 
 ## Run
+
+First configure the dedicated Supabase project and ignored `.env.local` using the
+[authentication setup and acceptance guide](docs/AUTHENTICATION_SETUP_AND_ACCEPTANCE.md).
+
 ```bash
 npm ci
 npm run dev          # http://localhost:5173 (use the browser's mobile view)
@@ -27,7 +31,7 @@ Add the iOS `NSLocationWhenInUseUsageDescription` text and the Android location 
 | Place details (feature votes, reviews, still here?, report) | `src/views/PlaceDetailPage.vue` |
 | Emergency mode (ranked possible CRs, next option, navigate) | `src/views/EmergencyPage.vue` |
 | Add CR (duplicate check, validation) | `src/views/AddPlacePage.vue` |
-| Profile (points, trust level, dev tools) | `src/views/ProfilePage.vue` |
+| Profile (points, trust level, Settings gear) | `src/views/ProfilePage.vue` |
 
 ## Street map and directions (A5.2–A5.7)
 
@@ -242,13 +246,13 @@ No location tracking runs in the background. Native Android lifecycle/permission
 must still be verified in Phase C. Production preview requests real GPS; test in
 a secure context (HTTPS or localhost). The mock data is not real navigation data.
 
-## Dev tools (Profile tab, development only)
+## Dev tools (Profile → Settings, development only)
 - Use mock location (Makati): on by default so mock places are always around you.
 - Skip the 150 m rule: on by default. Turn it off to see the "too far" error.
 - Reset mock data.
 
 ## Not built yet (on purpose)
-Mandatory authentication UI, shared restroom database, photo upload and moderation, push, i18n (English/Filipino).
+Shared restroom database, photo upload and moderation, push, i18n (English/Filipino).
 
 ## Phone frame on desktop
 
@@ -271,76 +275,27 @@ directions, Add CR, ratings/reports, Profile and troubleshooting. It is planned,
 not yet published; refresh it for production accounts and verified data before
 release. See [the official roadmap](docs/MOBILE_PWA_ANDROID_ROADMAP.md).
 
-## Supabase accounts foundation (B5A, in progress)
+## Supabase accounts (B5A)
 
-Create a dedicated Supabase project and enable verified email/password registration.
-In the repository root, create the ignored `.env.local` file with:
+Mandatory email/password and Google authentication, verification, recovery,
+session restoration, private profile, account-bound local demo data, offline
+policy and Settings (display name, logout and deletion) are implemented.
 
-```dotenv
-VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
-```
+[Authentication setup and consolidated acceptance](docs/AUTHENTICATION_SETUP_AND_ACCEPTANCE.md)
+is the current reference for public environment configuration, exact callback
+URLs, Google, email delivery limits, account lifecycle, troubleshooting and
+remaining tests. See [database setup](supabase/README.md) and the
+[delete-account function](supabase/functions/delete-account/README.md) for
+server setup. Historical implementation details and owner-reported results are
+preserved in the [official roadmap](docs/MOBILE_PWA_ANDROID_ROADMAP.md).
 
-Use the actual project URL and publishable key from the dashboard. Never use the
-secret/service-role key or database password in VITE_ variables. The new
-`src/config/supabaseConfig.ts` validator checks the public configuration without
-printing rejected credentials. The SDK is pinned to 2.120.1 in the committed lockfile
-(Node 22+). The shared lazy client is in `src/services/supabase.ts`; it uses PKCE,
-persistent sessions and automatic token refresh. Callback handling is deferred to the
-later auth steps. Production builds now require valid public configuration in `.env.local`
-or environment variables. Restart Vite after changes. Run `npm ci`, `npm run typecheck`,
-`npm test`, `npm run build`, and `npm run verify:pwa`. B5A.2 local verification passed (5/5 user checks).
-The existing app still uses local mock data and has no mandatory authentication;
-do not deploy it as an authenticated demo until B5A is complete.
+Use `npm run go` or `npm run go:preview` to verify and launch locally.
+No public deployment yet: B6 hosted demo setup, C5 native auth, Phase D real
+data and legal consent, and consolidated live acceptance remain pending.
 
-### Profiles (B5A.3)
+## Play Store marketing
 
-See [database setup](supabase/README.md) for the versioned profiles migration and rollback-only RLS test. Apply to the dedicated development project before authentication service integration. Database migration and security verification accepted (10/10 user checks).
-
-### Auth state foundation (B5A.4)
-
-`src/services/auth.ts` wraps SDK session restoration, auth subscriptions, email/password registration/login and local signout. `src/stores/auth.ts` owns UI session state, safe error messages, single initialization and subscription cleanup. B5A.4 local verification accepted (6/6). Local session state is not server authorization; verification, callbacks, expiry, account-specific cache cleanup and route enforcement remain later B5A tasks. Run `npm run go:preview` to execute frontend verification; implementation environment lacks registry access.
-
-### Welcome preview (B5A.5)
-
-Open `/welcome` on the development or preview origin to inspect the account-first welcome page. B5A.5 accepted (5/5). Create an account opens the real registration form; Log in opens the real login form. There is no guest button. Existing demo startup remains `/tabs/explore` until B5A.10 enforces authentication; do not deploy this intermediate state. GPS startup/resume and app-update prompts are suppressed on the staged auth routes. Existing PWA launch route remains unchanged. Legal links wait for actual legal content. Run `npm run go:preview`; welcome automated checks accepted; visual acceptance deferred.
-
-### Registration (B5A.6)
-
-`/register` uses the auth store and the real Supabase signup service. Test accounts only: email confirmation must remain enabled. The form validates name/email/password/confirmation and requires explicit development-preview acknowledgement (not legal consent). Full legal documents and actual consent are release blockers; Google sign-in and callback handling are later steps. No public deployment. Signup may create real auth/profile rows and send email; use a designated test account and respect provider email limits. No core-route unlock is performed. B5A.6 accepted (5/5 user checks).
-
-### Login (B5A.7)
-
-Open `/login` to use the real email/password login form with a verified test account. It restores an existing session, handles errors and offline attempts, and navigates to `/tabs/explore` only when a verified, non-expired local session is available and recovery is not pending. It does not yet enforce protected routes globally; callback handling, recovery, Google sign-in, account isolation and full session policy are later steps. No public deployment. Run `npm run go:preview`; automated execution pending local verification.
-
-### Email confirmation (B5A.8)
-
-Keep Confirm email enabled and the default Supabase confirmation email template (ConfirmationURL). Allow exact localhost `/auth/callback` URLs on the development and preview origins. Register using a designated test email, open the link in the same browser/device/origin, then log in. The callback exchanges a single PKCE code, removes query/hash from history and signs out the temporary verified session before showing success. No arbitrary redirect or implicit access token is accepted. If exchange fails, confirmation may nevertheless have succeeded at Supabase; try login first. Resend via `/verify-email` (60-second in-memory cooldown, provider limits still apply). Resend may not recreate a missing PKCE verifier; use email/password login after confirmation or restart signup as appropriate. Do not change email templates to token-hash flow for this implementation. Actual mail delivery, same-browser callbacks and hosted redirect verification remain pending. Password recovery and OAuth callback routing are subsequent steps; no public deployment yet. B5A.7 accepted (5/5 user checks).
-
-### Password recovery (B5A.9)
-
-Use `/forgot-password` to request a reset and `/reset-password` for the PKCE callback. Allow exact localhost reset-password URLs (5173 and 4173) and retain the default recovery email template. Open the email in the original browser/origin. Recovery locks ordinary login continuation, uses an in-memory 10-minute password-update grant and a non-secret persistent recovery marker; after reload sign out and request a new link. The password is never persisted by the form. Successful update signs out and requires a new login. Provider errors on email request use neutral wording; actual delivery is unverified. This is a staged UI restriction, not server authorization or global route protection. Full provider and automated verification pending; B5A.8 local checks accepted.
-
-### Mandatory authentication (B5A.10)
-
-Root entry now restores auth before navigation; signed-out users see Welcome, direct protected links go to Login with an allowlisted return path, and eligible sessions enter Explore. App entry installs repository checks, and losing eligibility unmounts protected UI, clears queries and invalidates GPS requests. Existing local mock database is still shared on the device until B5A.12; do not test with private contributions or publicly deploy. In-flight mock writes cannot be cancelled by the outer wrapper. Server RLS and production data authorization remain Phase D. Legal pages await content. B5A.9 accepted (5/5); B5A.10 accepted (5/5 user checks).
-
-### Persistent sessions (B5A.11)
-
-Supabase owns session persistence and token refresh; no separate token copy is stored by Taevago. Foreground/resume/reconnect checks use SDK getSession, deduplicate requests and throttle ordinary checks to 30 seconds; near expiry checks begin within 60 seconds. Valid local sessions survive transient failures until actual expiry; expired or recovery sessions remain blocked. SDK auth events win over older reconciliation results. Installed PWA launch now uses `/` (existing manifest id unchanged). Web SDK storage is accessible to same-origin JavaScript, so XSS can expose tokens: avoid untrusted HTML/scripts, do not log session objects, use HTTPS and review CSP before deployment. Native secure storage is C5. Full offline policy B5A.15 and persistent account isolation B5A.12 remain pending; no public deployment. Automated execution pending local verification.
-
-### Account profile and local isolation (B5A.12)
-
-Profile reads the signed-in user's display_name from public.profiles through RLS. Email and verified status come from Auth. Demo points and contributions start at zero and persist under a separate per-account key (`taevago.demo.v1.account.<id>` or development equivalent). Legacy anonymous keys remain untouched; no migration or attribution. Demo reviews, reports, places and confirmations remain local, not shared. Identity is checked before and after repository awaits, and cache/GPS/filter state is cleared on account transitions. Same-origin browser storage is not a security boundary and simultaneous same-account tabs may overwrite local changes; no private or production data should be stored here. B5A.11 accepted (314 tests, 5/5). B5A.12 execution pending local verification.
-
-### Account management (B5A.13)
-
-Profile contains logout and permanent deletion controls. Logout preserves per-account local demo data. Deletion requires password and DELETE confirmation; `supabase/functions/delete-account/index.ts` verifies the bearer user and reauthenticates using a separate non-persistent client, revokes refresh sessions, then deletes only that Auth user (profile cascades). Deploy the function to the dedicated development project with JWT verification enabled; see `supabase/functions/delete-account/README.md`. No privileged key belongs in frontend env. Successful deletion removes both demo-mode keys on this origin, retains a non-secret tombstone to block stale sessions, and returns to Welcome. Other browsers/devices, anonymous records, provider backups and logs are not erased by this operation. Existing access JWTs may remain valid until expiry; production RLS must check account existence. Google-only reauthentication is deferred to B5A.14; live deployment and deletion tests pending. B5A.12 accepted (6/6 including 15/15 live).
-
-### Google sign-in (B5A.14)
-
-Web/PWA only. Configure Google OAuth Web application credentials in Google Cloud and Supabase Auth > Providers > Google. Google authorized redirect URI is the project's `/auth/v1/callback` URL shown by Supabase. Supabase Redirect URLs must allow `http://localhost:5173/auth/google-callback` and `http://localhost:4173/auth/google-callback` exactly. Use Google Auth Platform Testing audience with explicit test users; do not publish until legal content is ready. No Google client secret in VITE variables. The app uses PKCE and a same-tab, single-consumption 10-minute non-secret attempt marker; callback parameters are removed before exchange. Verified Google identities retain the session and enter the safe internal destination. Google-only account deletion uses the existing verified-email password reset to establish a Taevago password before password-confirmed deletion; test this flow, never enter Google password. Native callbacks C5, hosted B6. B5A.13 accepted 24/24. B5A.14 automated and live provider verification pending.
-
-### Account settings refinement (B5A.14 follow-up)
-
-Successful ordinary login and restored eligible sessions enter Explore automatically (existing safe deep-link return preserved). Profile gear opens protected `/settings`, containing display-name editing via existing own-row RLS, logout, deletion and developer tools. Deletion is clearly labeled but not promoted on Profile. No server redeploy needed. Other auth screens remain unchanged. Local verification pending.
+[Marketing drafts and source artwork](docs/marketing/README.md) includes
+the original generated artwork, feature graphic, six screenshot layouts,
+editable screenshot templates and listing copy. Real Android captures and
+final exports remain pending. These files are not part of the app bundle.
