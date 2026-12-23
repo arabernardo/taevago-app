@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const auth = vi.hoisted(() => ({
-  getSession: vi.fn(), onAuthStateChange: vi.fn(), signInWithPassword: vi.fn(),
+  getSession: vi.fn(), refreshSession: vi.fn(), onAuthStateChange: vi.fn(), signInWithPassword: vi.fn(),
   signUp: vi.fn(), signOut: vi.fn(),
 }))
 vi.mock('./supabase', () => ({ getSupabaseClient: () => ({ auth }) }))
@@ -12,6 +12,12 @@ describe('auth service', () => {
     const session = { user: { id: 'a' } }
     auth.getSession.mockResolvedValue({ data: { session }, error: null })
     expect(await authService.restoreSession()).toBe(session)
+  })
+  it('delegates reconnect refresh to the SDK without copying refresh tokens', async () => {
+    const session = { user: { id: 'a' } }
+    auth.refreshSession.mockResolvedValue({ data: { session }, error: null })
+    expect(await authService.refreshSession()).toBe(session)
+    expect(auth.refreshSession).toHaveBeenCalledWith()
   })
   it('cleans up subscriptions', () => {
     const unsubscribe = vi.fn()

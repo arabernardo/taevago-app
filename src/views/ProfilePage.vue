@@ -14,7 +14,8 @@
           <h2>{{ displayName }}</h2>
           <p v-if="auth.user?.email_confirmed_at">Verified email</p>
           <p v-if="auth.user?.email" class="account-email">{{ auth.user.email }}</p>
-          <p v-if="accountError" role="status">Account name unavailable. <button type="button" @click="reloadAccount()">Retry</button></p>
+          <p v-if="offline" role="status">Account details may be out of date until you reconnect.</p>
+          <p v-else-if="accountError" role="status">Account name unavailable. <button type="button" @click="reloadAccount()">Retry</button></p>
           <p class="muted">Local demo contributions only — not shared or synced.</p>
           <ion-badge color="primary">{{ TRUST_LABEL[me.trustLevel] }}</ion-badge>
           <p class="points">{{ me.points }} <small>demo points</small></p>
@@ -43,6 +44,7 @@
 
 <script setup lang="ts">
 import DemoNotice from '@/components/DemoNotice.vue'
+import { useNetwork } from '@/composables/useNetwork'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import {
   IonBadge, IonButton, IonButtons, IonIcon, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel, IonList, IonNote, IonPage,
@@ -59,11 +61,12 @@ import { readAccountProfile } from '@/services/profile'
 
 const { data: me } = useMe()
 const auth = useAuthStore()
+const { offline } = useNetwork()
 const owner = computed(() => auth.user?.id ?? '')
 const { data: account, isError: accountError, refetch: reloadAccount } = useQuery({
   queryKey: computed(() => ['account-profile', owner.value] as const),
   queryFn: ({ queryKey: [, id] }) => readAccountProfile(id),
-  enabled: computed(() => auth.coreAllowed && !!owner.value), networkMode: 'online', retry: false,
+  enabled: computed(() => !offline.value && auth.coreAllowed && !!owner.value), networkMode: 'online', retry: false,
 })
 const displayName = computed(() => account.value?.id === owner.value ? account.value.displayName : 'Tae Hero')
 

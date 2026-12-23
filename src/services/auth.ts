@@ -13,6 +13,12 @@ export const authService = {
     if (error) throw error
     return data.session
   },
+  // On reconnect, ask the provider for a fresh session using the SDK-owned token.
+  async refreshSession() {
+    const { data, error } = await getSupabaseClient().auth.refreshSession()
+    if (error) throw error
+    return data.session
+  },
   subscribe(listener: AuthListener) {
     const { data } = getSupabaseClient().auth.onAuthStateChange(listener)
     return () => data.subscription.unsubscribe()

@@ -3,7 +3,7 @@ import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import type { Session } from '@supabase/supabase-js'
 import type { AuthListener } from '@/types/auth'
 const service = vi.hoisted(() => ({
-  subscribe: vi.fn(), restoreSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
+  subscribe: vi.fn(), restoreSession: vi.fn(), refreshSession: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn(),
   exchangeConfirmationCode: vi.fn(), resendConfirmation: vi.fn(),
   requestPasswordReset: vi.fn(), updatePassword: vi.fn(), deleteAccount: vi.fn(), googleSignIn: vi.fn(),
 }))
@@ -364,5 +364,119 @@ describe('Google OAuth', () => {
     const store = useAuthStore()
     await expect(store.completeGoogleSignIn(null)).rejects.toThrow()
     expect(service.exchangeConfirmationCode).not.toHaveBeenCalled()
+  })
+})
+
+describe('offline account policy', () => {
+  const verified = { ...session, user: { ...session.user, email_confirmed_at: '2026-12-22' } }
+  it('restores a verified unexpired SDK session offline without a second token store', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      service.restoreSession.mockResolvedValue(verified)
+      const store = useAuthStore()
+      await store.initialize()
+      expect(store.canAccessCore()).toBe(true)
+      expect(store.coreAllowed).toBe(true)
+      expect(service.refreshSession).not.toHaveBeenCalled()
+    } finally { online.mockRestore() }
+  })
+
+  it.each([null, { ...verified, expires_at: 1 }, { ...verified, user: { id: 'a' } } as Session])(
+    'does not admit missing, expired or unverified local sessions (%j)', async value => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      try {
+        service.restoreSession.mockResolvedValue(value)
+        const store = useAuthStore()
+        await store.initialize()
+        expect(store.canAccessCore()).toBe(false)
+        expect(store.coreAllowed).toBe(false)
+      } finally { online.mockRestore() }
+    },
+  )
+
+  it('blocks all online account operations before touching the SDK', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      const store = useAuthStore()
+      const operations = [
+        () => store.login('a@example.com', 'password'),
+        () => store.register({ email: 'a@example.com', displayName: 'Alice', password: 'password' }),
+        () => store.startGoogleSignIn('/tabs/explore'),
+        () => store.completeGoogleSignIn('code'),
+        () => store.exchangeConfirmationCode('code'),
+        () => store.resendConfirmation('a@example.com'),
+        () => store.requestPasswordReset('a@example.com'),
+        () => store.beginPasswordRecovery('code'),
+        () => store.finishPasswordRecovery('password123', 'password123'),
+        () => store.deleteAccount('password', 'DELETE'),
+      ]
+      for (const action of operations) await expect(action()).rejects.toThrow()
+      for (const method of [service.login, service.register, service.googleSignIn, service.exchangeConfirmationCode,
+        service.resendConfirmation, service.requestPasswordReset, service.updatePassword, service.deleteAccount]) {
+        expect(method).not.toHaveBeenCalled()
+      }
+      expect(store.busy).toBe(false)
+      expect(store.canAccessCore()).toBe(false)
+    } finally { online.mockRestore() }
+  })
+
+  it('expires a session offline even when there is no SDK event', async () => {
+    vi.useFakeTimers()
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      service.restoreSession.mockResolvedValue({ ...verified, expires_at: Date.now() / 1000 + 2 })
+      const store = useAuthStore()
+      await store.initialize()
+      expect(store.coreAllowed).toBe(true)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(store.coreAllowed).toBe(false)
+      expect(store.canAccessCore()).toBe(false)
+      expect(service.refreshSession).not.toHaveBeenCalled()
+    } finally { online.mockRestore(); vi.useRealTimers() }
+  })
+
+  it('retries a failed initialization and refreshes via the SDK when connectivity returns', async () => {
+    const store = useAuthStore()
+    service.restoreSession.mockRejectedValueOnce(new Error('offline'))
+    await store.initialize()
+    expect(store.coreAllowed).toBe(false)
+    service.restoreSession.mockResolvedValue(verified)
+    service.refreshSession.mockResolvedValue({ ...verified, access_token: 'new' })
+    await Promise.all([store.reconnectSession(), store.reconnectSession()])
+    expect(service.refreshSession).toHaveBeenCalledOnce()
+    expect(store.canAccessCore()).toBe(true)
+    expect(store.session?.access_token).toBe('new')
+  })
+
+  it('does not restore an account revoked during reconnect', async () => {
+    service.restoreSession.mockResolvedValue(verified)
+    service.refreshSession.mockImplementation(async () => { listener('SIGNED_OUT', null); return verified })
+    const store = useAuthStore()
+    await store.initialize()
+    await store.reconnectSession()
+    expect(store.canAccessCore()).toBe(false)
+    expect(store.session).toBeNull()
+  })
+
+  it('fails closed if an expired session cannot be refreshed', async () => {
+    service.restoreSession.mockResolvedValue({ ...verified, expires_at: 1 })
+    service.refreshSession.mockRejectedValue(new Error('offline'))
+    const store = useAuthStore()
+    await store.initialize()
+    await store.reconnectSession()
+    expect(store.canAccessCore()).toBe(false)
+  })
+
+  it('allows SDK local logout offline even if server revocation fails', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      service.restoreSession.mockResolvedValue(verified)
+      service.logout.mockImplementation(async () => { listener('SIGNED_OUT', null); throw new Error('offline') })
+      const store = useAuthStore()
+      await store.initialize()
+      await expect(store.logout()).resolves.toEqual({ localOnly: true })
+      expect(store.canAccessCore()).toBe(false)
+      expect(store.session).toBeNull()
+    } finally { online.mockRestore() }
   })
 })

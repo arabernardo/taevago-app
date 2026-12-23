@@ -3,8 +3,9 @@
     <ion-header><ion-toolbar><ion-buttons slot="start"><ion-back-button default-href="/tabs/profile" /></ion-buttons><ion-title>Settings</ion-title></ion-toolbar><OfflineBanner /></ion-header>
     <ion-content>
       <p class="section-title">Account</p>
+      <p v-if="offline" class="confirmation" role="status">Connect to the internet to edit your name or delete your account. Logout removes this browser’s session; server revocation may require connectivity.</p>
       <ion-list inset lines="full">
-        <ion-item button :detail="true" :disabled="pending || auth.busy" @click="openEdit">
+        <ion-item button :detail="true" :disabled="offline || pending || auth.busy" @click="openEdit">
           <ion-icon slot="start" :icon="personOutline" /><ion-label>Edit display name</ion-label>
         </ion-item>
         <ion-item><ion-icon slot="start" :icon="mailOutline" /><ion-label class="ion-text-wrap"><h3>Email address</h3><p>{{ auth.user?.email }}</p><p v-if="auth.user?.email_confirmed_at">Verified</p></ion-label></ion-item>
@@ -15,14 +16,14 @@
           <label for="display-name">Display name</label>
           <input id="display-name" v-model="name" autocomplete="nickname" :disabled="pending" />
           <p v-if="actionError" role="alert">{{ actionError }}</p>
-          <ion-button expand="block" type="submit" :disabled="pending || auth.busy">Save changes</ion-button>
+          <ion-button expand="block" type="submit" :disabled="offline || pending || auth.busy">Save changes</ion-button>
           <ion-button expand="block" fill="clear" :disabled="pending" @click="clearAction">Cancel</ion-button>
         </form>
       </section>
       <p class="section-title">Account management</p>
       <ion-list inset lines="full">
         <ion-item button :detail="true" :disabled="pending || auth.busy" @click="clearAction(); action = 'logout'"><ion-icon slot="start" :icon="logOutOutline" /><ion-label>Log out</ion-label></ion-item>
-        <ion-item button :detail="true" :disabled="pending || auth.busy" @click="clearAction(); action = 'delete'"><ion-icon slot="start" :icon="trashOutline" /><ion-label>Delete account</ion-label></ion-item>
+        <ion-item button :detail="true" :disabled="offline || pending || auth.busy" @click="clearAction(); action = 'delete'"><ion-icon slot="start" :icon="trashOutline" /><ion-label>Delete account</ion-label></ion-item>
       </ion-list>
         <section v-if="action === 'logout' || action === 'delete'" class="confirmation" aria-label="Confirm account action">
           <h3>{{ action === 'logout' ? 'Log out?' : 'Permanently delete account?' }}</h3>
@@ -36,7 +37,7 @@
             <input id="delete-confirmation" v-model="confirmation" autocomplete="off" :disabled="pending" />
           </template>
           <p v-if="actionError" role="alert">{{ actionError }}</p>
-          <ion-button expand="block" :color="action === 'delete' ? 'danger' : 'primary'" :disabled="pending || auth.busy || (action === 'delete' && (!password || confirmation !== 'DELETE'))" @click="confirmAction">{{ pending ? 'Working…' : action === 'delete' ? 'Permanently delete' : 'Confirm logout' }}</ion-button>
+          <ion-button expand="block" :color="action === 'delete' ? 'danger' : 'primary'" :disabled="pending || auth.busy || (action === 'delete' && (offline || !password || confirmation !== 'DELETE'))" @click="confirmAction">{{ pending ? 'Working…' : action === 'delete' ? 'Permanently delete' : 'Confirm logout' }}</ion-button>
           <ion-button expand="block" fill="clear" :disabled="pending" @click="clearAction">Cancel</ion-button>
         </section>
       <template v-if="appEnvironment.allowDevTools">
@@ -58,6 +59,7 @@
   </ion-page>
 </template>
 <script setup lang="ts">
+import { useNetwork } from '@/composables/useNetwork'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import { IonPage, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonToggle, onIonViewWillLeave } from '@ionic/vue'
 import { personOutline, mailOutline, logOutOutline, trashOutline } from 'ionicons/icons'
@@ -72,6 +74,7 @@ import { updateAccountDisplayName, readAccountProfile, validateDisplayName } fro
 import { showToast } from '@/utils/toast'
 import { useUpdateBlocker } from '@/composables/useUpdateGuard'
 const auth = useAuthStore()
+const { offline } = useNetwork()
 const qc = useQueryClient()
 const settings = useSettingsStore()
 const name = ref('')
@@ -90,9 +93,13 @@ async function confirmAction() {
   pending.value = true; actionError.value = ''
   try {
     if (action.value === 'delete') {
+      if (navigator.onLine === false) { actionError.value = 'Connect to the internet to delete your account.'; return }
       const result = await auth.deleteAccount(password.value, confirmation.value)
       showToast(result.localCleanupComplete ? 'Account deleted.' : 'Account deleted. Clear this browser’s site data to finish local cleanup.', 'medium')
-    } else await auth.logout()
+    } else {
+      const result = await auth.logout()
+      if (result.localOnly) showToast('Logged out on this device. Server revocation was not confirmed.', 'medium')
+    }
     clearAction()
     if (!auth.user || auth.user.id === owner) await router.replace('/welcome')
   } catch { actionError.value = 'Could not complete the request. Check your connection and password, or try again.' }
@@ -101,7 +108,7 @@ async function confirmAction() {
 
 useUpdateBlocker(() => !!action.value || pending.value)
 async function openEdit() {
-  if (pending.value || !auth.canAccessCore()) return
+  if (pending.value || !auth.canAccessCore() || navigator.onLine === false) return
   clearAction(); action.value = 'edit'
   const owner = auth.user?.id
   if (!owner) return

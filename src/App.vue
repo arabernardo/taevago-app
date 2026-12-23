@@ -53,7 +53,7 @@ function onVisibilityChange() {
 function onPageShow(event: PageTransitionEvent) {
   if (event.persisted) void resume()
 }
-function onOnline() { void auth.reconcileSession(true) }
+function onOnline() { void auth.reconnectSession() }
 function onStorage(event: StorageEvent) {
   if (event.key === 'taevago.recovery.pending' || event.key?.startsWith('taevago.deleted.') || event.key === null) void auth.reconcileSession()
 }

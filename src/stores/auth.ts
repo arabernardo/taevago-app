@@ -9,6 +9,8 @@ import { clearGoogleAttempt, rememberGoogleAttempt, takeGoogleAttempt } from '@/
 import { eligibleSession } from '@/config/authAccess'
 import type { AuthStatus, RegistrationInput } from '@/types/auth'
 
+function isOnline() { return navigator.onLine !== false }
+
 export const useAuthStore = defineStore('auth', () => {
   const status = ref<AuthStatus>('idle')
   const session = shallowRef<Session | null>(null)
@@ -28,6 +30,8 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionChecking = ref(false)
   let reconciliation: Promise<void> | undefined
   let lastCheck = -Infinity
+  let reconnectPending = false
+  let reconnecting: Promise<void> | undefined
   const timer = setInterval(tickSession, 1000)
   const deletedIds = new Set<string>()
   const accountManaging = ref(false)
@@ -52,7 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** The SDK owns token persistence and refresh locking. getSession refreshes
    * when needed; do not maintain a second refresh token or refresh loop. */
-  function reconcileSession(force = false): Promise<void> {
+  function reconcileSession(force = false, refresh = false): Promise<void> {
     clock.value = Date.now()
     if (session.value && hasRecoveryMarker()) recoveryPending.value = true
     if (disposed || busy.value || !unsubscribe || initialization || recoveryPending.value || navigator.onLine === false) return Promise.resolve()
@@ -63,7 +67,9 @@ export const useAuthStore = defineStore('auth', () => {
     const started = revision
     reconciliation = Promise.resolve().then(async () => {
       try {
-        const restored = await authService.restoreSession()
+        const restored = refresh && readSession()
+          ? await authService.refreshSession()
+          : await authService.restoreSession()
         if (!disposed && revision === started) applySession(restored)
       } catch {
         // A transient network failure does not invalidate an otherwise eligible
@@ -75,6 +81,22 @@ export const useAuthStore = defineStore('auth', () => {
       }
     })
     return reconciliation
+  }
+
+  // A reconnect may arrive during an auth action or ordinary SDK check.
+  // Wait for it instead of dropping the reconnect event or overlapping SDK calls.
+  function reconnectSession(): Promise<void> {
+    if (disposed || navigator.onLine === false) return Promise.resolve()
+    if (busy.value) { reconnectPending = true; return Promise.resolve() }
+    if (reconnecting) return reconnecting
+    reconnecting = Promise.resolve().then(async () => {
+      await initialize()
+      await reconciliation
+      if (disposed || navigator.onLine === false) return
+      if (busy.value) { reconnectPending = true; return }
+      await reconcileSession(true, true)
+    }).finally(() => { reconnecting = undefined })
+    return reconnecting
   }
 
   // Read fresh state after async SDK operations; auth events may change the ref.
@@ -134,21 +156,31 @@ export const useAuthStore = defineStore('auth', () => {
     return initialization
   }
 
-  async function run<T>(operation: () => Promise<T>, message: string): Promise<T> {
+  async function run<T>(operation: () => Promise<T>, message: string, onlineRequired = true): Promise<T> {
     if (disposed || busy.value) throw new Error('Authentication is unavailable or busy.')
+    if (onlineRequired && navigator.onLine === false) {
+      error.value = 'You are offline. Connect to the internet to continue.'
+      throw new Error(error.value)
+    }
     busy.value = true
     error.value = ''
     try {
       await initialize()
       await reconciliation
-      if (disposed || status.value === 'error') throw new Error('Authentication unavailable')
+      if (disposed || status.value === 'error' || (onlineRequired && !isOnline())) throw new Error('Authentication unavailable')
       return await operation()
     } catch {
       if (!disposed) error.value = message
       // Do not expose raw provider errors, credentials or tokens to UI.
       throw new Error(message)
     } finally {
-      if (!disposed) busy.value = false
+      if (!disposed) {
+        busy.value = false
+        if (reconnectPending) {
+          reconnectPending = false
+          void reconnectSession()
+        }
+      }
     }
   }
 
@@ -303,13 +335,22 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout() {
     if (busy.value) throw new Error('Authentication is busy.')
     accountManaging.value = true
-    try { await run(async () => {
-      await authService.logout()
-      if (!disposed) {
+    try { return await run(async () => {
+      const owner = readSession()?.user.id
+      let localOnly = !isOnline()
+      try { await authService.logout() }
+      catch (cause) {
+        // SDK local signout clears storage before best-effort server revocation.
+        // Only treat an observed signed-out event as local success.
+        if (!owner || readSession() || status.value !== 'signed-out') throw cause
+        localOnly = true
+      }
+      if (!disposed && (!readSession() || readSession()?.user.id === owner)) {
         clearRecoveryMarker()
         applySession(null)
       }
-    }, 'Could not log out. Please try again.') } finally { accountManaging.value = false }
+      return { localOnly }
+    }, 'Could not log out. Please try again.', false) } finally { accountManaging.value = false }
   }
 
   onScopeDispose(() => {
@@ -321,7 +362,7 @@ export const useAuthStore = defineStore('auth', () => {
     recoveryPending.value = false
   })
 
-  return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore, sessionChecking, reconcileSession,
+  return { status, session, user, hasSession, busy, error, recoveryPending, coreAllowed, canAccessCore, sessionChecking, reconcileSession, reconnectSession,
     initialize, login, register, logout, resendConfirmation, exchangeConfirmationCode, verificationCooldownUntil, resetCooldownUntil,
     recoveryReady, requestPasswordReset, beginPasswordRecovery, finishPasswordRecovery, deleteAccount, accountManaging, startGoogleSignIn, completeGoogleSignIn }
 })

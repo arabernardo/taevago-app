@@ -5,6 +5,7 @@
         <router-link class="back" to="/welcome">← Back to welcome</router-link>
         <h1>Join Taevago</h1>
         <p class="intro">Create your account to find nearby comfort rooms.</p>
+        <p v-if="offline" role="status" class="notice">You are offline. Connect to the internet to create an account.</p>
         <section v-if="completed" role="status" class="notice">
           <h2>Check your email</h2>
           <p>If registration can proceed, a confirmation email will be sent. Follow its instructions before logging in. Check your spam folder too.</p>
@@ -44,10 +45,10 @@
               <p id="ack-error" class="error">{{ errors.acknowledged }}</p>
             </div>
             <p v-if="failure" role="alert" class="error">{{ failure }}</p>
-            <button class="primary" type="submit" :disabled="submitting || auth.busy">{{ submitting ? 'Creating account…' : 'Create account' }}</button>
+            <button class="primary" type="submit" :disabled="offline || submitting || auth.busy">{{ submitting ? 'Creating account…' : 'Create account' }}</button>
           </fieldset>
         </form>
-        <GoogleSignIn v-if="!completed" :disabled="submitting" />
+        <GoogleSignIn v-if="!completed" :disabled="offline || submitting" />
         <p v-if="!completed" class="footer">Already have an account? <router-link to="/login">Log in</router-link></p>
       </main>
     </ion-content>
@@ -58,11 +59,13 @@
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { reactive, ref, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useNetwork } from '@/composables/useNetwork'
 import GoogleSignIn from '@/components/GoogleSignIn.vue'
 import { useAuthStore } from '@/stores/auth'
 import { validateRegistration, type RegistrationFields, type RegistrationErrors } from '@/config/registration'
 
 const auth = useAuthStore()
+const { offline } = useNetwork()
 const fields = reactive<RegistrationFields>({ displayName: '', email: '', password: '', confirmation: '', acknowledged: false })
 const errors = ref<RegistrationErrors>({})
 const showPassword = ref(false)

@@ -5,6 +5,7 @@
         <router-link class="back" to="/welcome">← Back to welcome</router-link>
         <h1>Log in</h1>
         <p class="intro">Log in to find your next comfort room.</p>
+        <p v-if="offline" role="status" class="notice">You are offline. Connect to the internet to log in or renew your session.</p>
 
         <p v-if="auth.status === 'idle' || auth.status === 'loading'" role="status">Checking your session…</p>
         <section v-else-if="auth.status === 'error'" class="notice">
@@ -14,7 +15,7 @@
         <p v-else-if="canContinue" role="status">Opening Taevago…</p>
         <section v-else-if="auth.hasSession" class="notice">
           <p>Complete verification or recovery, or renew your session before continuing.</p>
-          <button v-if="!canContinue && !auth.recoveryPending" type="button" :disabled="auth.busy || auth.sessionChecking" @click="retrySession">{{ auth.sessionChecking ? 'Checking…' : 'Retry session' }}</button>
+          <button v-if="!canContinue && !auth.recoveryPending" type="button" :disabled="offline || auth.busy || auth.sessionChecking" @click="retrySession">{{ auth.sessionChecking ? 'Checking…' : 'Retry session' }}</button>
           <button class="sign-out" type="button" :disabled="auth.busy || submitting" @click="signOut">Sign out</button>
         </section>
         <form v-else novalidate @submit.prevent="submit">
@@ -30,10 +31,10 @@
               <button type="button" :aria-pressed="showPassword" aria-controls="login-password" @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
             </div>
             <p id="login-password-error" class="error">{{ errors.password }}</p>
-            <button class="primary" type="submit" :disabled="submitting || auth.busy">{{ submitting ? 'Logging in…' : 'Log in' }}</button>
+            <button class="primary" type="submit" :disabled="offline || submitting || auth.busy">{{ submitting ? 'Logging in…' : 'Log in' }}</button>
           </fieldset>
         </form>
-        <GoogleSignIn v-if="auth.status === 'signed-out'" :disabled="submitting" />
+        <GoogleSignIn v-if="auth.status === 'signed-out'" :disabled="offline || submitting" />
         <p v-if="!auth.hasSession"><router-link to="/forgot-password">Forgot password?</router-link></p>
         <p v-if="!auth.hasSession"><router-link to="/verify-email">Need another confirmation email?</router-link></p>
         <p v-if="failure" role="alert" class="error">{{ failure }}</p>
@@ -48,12 +49,14 @@
 import { IonContent, IonPage, onIonViewWillLeave } from '@ionic/vue'
 import { computed, reactive, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
+import { useNetwork } from '@/composables/useNetwork'
 import GoogleSignIn from '@/components/GoogleSignIn.vue'
 import { useAuthStore } from '@/stores/auth'
 import { safeReturnPath } from '@/config/authAccess'
 import { validateLogin, type LoginFields, type LoginErrors } from '@/config/login'
 
 const auth = useAuthStore()
+const { offline } = useNetwork()
 const router = useRouter()
 const route = useRoute()
 const fields = reactive<LoginFields>({ email: '', password: '' })
@@ -128,7 +131,10 @@ async function signOut() {
   failure.value = ''
   const attempt = generation
   submitting.value = true
-  try { await auth.logout() }
+  try {
+    const result = await auth.logout()
+    if (generation === attempt && result?.localOnly) failure.value = 'Logged out on this device. Server revocation was not confirmed.'
+  }
   catch { if (generation === attempt) failure.value = 'Could not log out. Please try again.' }
   finally { submitting.value = false }
 }
